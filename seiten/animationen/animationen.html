@@ -271,7 +271,13 @@ for (const t of TRACKS) {
   t.cssColor = `var(--c${t.row})`;
   t.raw = els.map(e => [e.t0, Math.min(DUR, e.t0 + widthOf(e))]).sort((a, b) => a[0] - b[0]);
 }
-const TBY = Object.fromEntries(TRACKS.map(t => [t.key, t]));
+// Zusammengelegte Spuren (COMBOS aus ideen.js) als eigene Tabs: Farbe der ersten Spur, klingt, wenn eine der Spuren klingt
+const COMBO_TRACKS = (typeof COMBOS !== 'undefined' ? COMBOS : []).map(cb => {
+  const parts = cb.of.map(k => TRACKS.find(t => t.key === k)).filter(Boolean);
+  return { key: cb.key, name: cb.name, of: cb.of, row: parts[0].row, cssColor: parts[0].cssColor, raw: parts.flatMap(t => t.raw).sort((a, b) => a[0] - b[0]) };
+});
+const TABS = [...TRACKS, ...COMBO_TRACKS];
+const TBY = Object.fromEntries(TABS.map(t => [t.key, t]));
 
 /* ---------- Klanghierarchie (aus hierarchie.html, „jeder ¼-Takt“) ---------- */
 // Grundgewichte wie in hierarchie.html (gelten für Schläge ohne eigene Reihenfolge)
@@ -325,7 +331,7 @@ function renderHier() {
   // Schläge der Spur: Höhe = Rang
   const runs = []; let run = null;
   BEATS.forEach((b, i) => {
-    const o = hierOrder(b), r = o.indexOf(t.key);
+    const o = hierOrder(b), rs = (t.of || [t.key]).map(k => o.indexOf(k)).filter(x => x >= 0), r = rs.length ? Math.min(...rs) : -1;   // zusammengelegt: der höhere Rang zählt
     const prev = BEATS[i - 1], contiguous = prev && Math.abs(prev.t1 - b.t0) < 1e-6;
     if (r < 0) { run = null; return; }
     const hgt = (base - top) * (1 - r / 8);
@@ -346,7 +352,7 @@ new ResizeObserver(() => renderHier()).observe($('stripSvg'));
 /* ---------- Auswahl der Tonspur ---------- */
 let cur = 'flute';
 try { const q = new URLSearchParams(location.search).get('spur') || localStorage.getItem('av-anim-track'); if (TBY[q]) cur = q; } catch (e) {}
-$('trks').innerHTML = TRACKS.map(t => `<button class="trk" data-k="${t.key}" style="--tc:${t.cssColor}" aria-pressed="false"><i></i>${esc(t.name)}</button>`).join('');
+$('trks').innerHTML = TABS.map(t => `<button class="trk" data-k="${t.key}" style="--tc:${t.cssColor}" aria-pressed="false"><i></i>${esc(t.name)}</button>`).join('');
 $('trks').addEventListener('click', ev => { const b = ev.target.closest('.trk'); if (b) setTrack(b.dataset.k); });
 function setTrack(k) {
   cur = k; try { localStorage.setItem('av-anim-track', k); } catch (e) {}

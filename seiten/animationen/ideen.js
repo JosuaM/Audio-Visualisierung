@@ -31,6 +31,10 @@ const TRACKS = [
   { key: 'flute', name: 'Flute' }, { key: 'trumpet', name: 'Mosquito' }, { key: 'frog', name: 'Frog' }, { key: 'building', name: 'Building' },
   { key: 'riser', name: 'Riser' }, { key: 'jagd', name: 'Hunting Horn' }, { key: 'drums', name: 'Drums' }, { key: 'ring', name: 'Ringtone' },
 ];
+// Zusammengelegte Spuren: eigene Ideen-Liste (IDEAS[key]), auf der Ideen-Seite als eigener Tab; klingt, wenn eine der Spuren klingt
+const COMBOS = [
+  { key: 'mosqfrog', name: 'Mosquito + Frog', of: ['trumpet', 'frog'] },
+];
 
 /* ═════════════════════════════════════════════════════════════════════════
    ✎ HIER NEUE ANIMATIONEN EINTRAGEN
@@ -167,6 +171,148 @@ function ringSpiral(c, s, inward) {
     const R = Rmax * Math.pow(Q, u), a = -Math.PI / 2 + u * turn, rr = Math.max(m0 * .007, R * .085);
     c.beginPath(); c.arc(s.w / 2 + Math.cos(a) * R, s.h / 2 + Math.sin(a) * R, rr, 0, Math.PI * 2); c.fill();
   }
+}
+// Flute „Strichringe zur Mitte“: pro halben Takt ein Ring aus 8 Strichen (im 16tel, im Uhrzeigersinn), 16 Ringe nach außen,
+// ab dem 8. Ring wandert alles zur Mitte und löst sich dort auf (versetzt: gestaffelt, innen zuerst).
+// stagger = false: jeder 2. Ring genau zwischen dem davor (Striche gleicher Richtung liegen auf Speichen)
+// stagger = true:  jeder neue Ring füllt die Lücken zwischen allen bisherigen (½, ¼, ¾, ⅛ … versetzt) – längere Striche bis fast in die Ecken,
+//                  mehr Abstand zur Mitte, und von Anfang an verblasst es von der Mitte aus in einem immer größeren Umkreis
+const VDC = k => { let v = 0, f = .5; for (; k; k >>= 1, f /= 2) if (k & 1) v += f; return v; };   // 0, ½, ¼, ¾, ⅛, ⅝ … (immer genau in die größte Lücke)
+function strokeRings(c, s, stagger) {
+  const N = 8, RINGS = 16, T = s.bar / 2, step = T / N;          // halber Takt, darin 8 Striche im Abstand einer 16tel
+  const m0 = Math.min(s.w, s.h), cx = s.w / 2, cy = s.h / 2;
+  const R0 = m0 * (stagger ? .11 : .07), RMAX = stagger ? Math.hypot(s.w, s.h) * .32 : m0 * .47;   // Mitte von Ring 1 … Ring 16 (versetzt: Richtung Ecken, der letzte Ring bleibt aber noch im Bild)
+  const dr = (RMAX - R0) / (RINGS - 1);                            // jeder Ring ein Stück weiter außen
+  const L = dr * (stagger ? 2.6 : 1.1), lw = Math.max(2, m0 * .011);   // Strichlänge (ohne Versatz kürzer als 2 Ringe → Striche gleicher Richtung bleiben getrennt)
+  const GROW = step * .45;                                         // so schnell schießt ein neuer Strich heraus
+  const HALF = 8, FADE = m0 * .22;                                 // ab dem 8. Ring geht es zur Mitte · in diesem Abstand zur Mitte lösen sie sich auf
+  const ST = T * (RINGS - 1 - HALF) / (RINGS - 1), END = RINGS * T;   // versetzt: Ring für Ring zieht zur Mitte – der innerste ab der Hälfte, der äußerste ab seinem Erscheinen; nach 16 halben Takten sind alle verschwunden
+  const OUT = dr * .25 / T;                                        // versetzt: bis dahin wandert jeder Ring ganz langsam nach außen (¼ Ringabstand pro halben Takt)
+  const [, q] = loop(s.t, RINGS * T);                              // Zeit im Durchlauf (16 halbe Takte = 8 Takte)
+  c.strokeStyle = s.fg; c.lineWidth = lw; c.lineCap = 'round';
+  {
+    const u = cl01((q - HALF * T) / ((RINGS - HALF) * T));        // ohne Versatz: alle zusammen, Fortschritt 0 … 1
+    const FR = R0 * 1.1 + (RMAX * .6 - R0 * 1.1) * Math.min(q, HALF * T) / (RINGS * T);   // versetzt: Umkreis, in dem es von der Mitte aus verblasst – wächst bis zur Hälfte, dann bleibt er gleich
+    for (let k = 0; k < RINGS; k++) {
+      const off = stagger ? VDC(k) : (k % 2) * .5;                 // Versatz des Rings in Strich-Abständen
+      const R = R0 + k * dr;                                       // Platz des Rings
+      // Wanderung zur Mitte: ohne Versatz alle zusammen (langsam los, dann immer schneller),
+      // versetzt gestaffelt – innen zuerst, dann einer nach dem anderen weiter außen, langsam los und immer schneller
+      const t0 = stagger ? HALF * T + k * ST : HALF * T;
+      const out = stagger ? OUT * Math.max(0, Math.min(q, t0) - k * T) : 0;   // so weit ist der Ring schon nach außen gewandert (bis er umkehrt)
+      const peak = stagger ? R + OUT * Math.max(0, t0 - k * T) : RMAX;        // äußerster Punkt, von dem aus er zur Mitte zieht
+      const pk = cl01((q - t0) / (END - t0));
+      const drift = stagger ? (peak + L) * pk * pk * pk : (RMAX + L) * u * u * u;   // versetzt: jeder Ring zögert erst, zieht dann immer schneller und kommt genau zum Ende des Durchlaufs in der Mitte an
+      const fadeOn = cl01((q - t0) / T);                           // Auflösen setzt weich mit der Wanderung ein
+      for (let i = 0; i < N; i++) {
+        const tA = (k * N + i) * step;                             // Strich i von Ring k erscheint genau auf seiner 16tel
+        if (q < tA) continue;
+        const r = R + out - drift;                                 // Mittelpunkt des Strichs (Abstand zur Mitte)
+        const g = eOut(cl01((q - tA) / GROW));
+        const outer = r + L / 2, inner = Math.max(0, outer - L * g);   // wächst von außen zur Mitte hin
+        if (outer <= 0 || outer - inner < .5) continue;
+        const a = (1 - fadeOn * (1 - cl01(r / FADE)))              // je näher an der Mitte, desto durchsichtiger
+                * (stagger ? eIO(cl01(r / FR)) : 1);               // versetzt: zusätzlich der blasse Umkreis
+        if (a <= .01) continue;
+        const ang = -Math.PI / 2 + (i + off) * Math.PI * 2 / N;    // oben beginnend im Uhrzeigersinn
+        const dx = Math.cos(ang), dy = Math.sin(ang);
+        c.globalAlpha = a;
+        c.beginPath(); c.moveTo(cx + dx * inner, cy + dy * inner); c.lineTo(cx + dx * outer, cy + dy * outer); c.stroke();
+      }
+    }
+  }
+  c.globalAlpha = 1;
+}
+// Frog „Echo“: aus der Mitte alle halbe Schläge ein neuer Kreis (nur Kontur), im Frog-Ablauf wachsend.
+// push (optional) = unsichtbare Dellen, die die Kreise weich eindrücken: [{ phi: Richtung, A: Tiefe in px, sig: Breite (Winkel) }, …]
+function echoRings(c, s, push) {
+  const B = s.beat, F = frogSeq(s), L = F.L, g = F.g, step = B / 2;   // alle halben Schläge ein neuer Kreis
+  const cx = s.w / 2, cy = s.h / 2, m0 = Math.min(s.w, s.h), Rmax = Math.hypot(cx, cy);
+  const rst = F.rs < 1, gN = rst ? F.gn : g;          // beim Neustart der Sequenz: neues Echo beginnt bei null, das alte läuft weiter nach außen und blendet nur aus
+  const Amax = gN * L, soft = B * .5;                 // so alt (= so weit außen) dürfen Kreise gerade werden
+  // Eingedrückter Kreis: an jeder Delle wird der Kreis zur Mitte geschoben (Glockenkurve zu den Seiten). Die Verschiebung hängt nur vom Ort ab,
+  // nicht vom einzelnen Kreis – so bleibt die Delle an derselben Stelle stehen, auch wenn das Echo neu beginnt. Innen (um die Mitte) wird weich
+  // weniger gedrückt, damit sich die Kreise nie überkreuzen.
+  const SEG = 240, R0 = m0 * .05, RG = m0 * .55;
+  const dents = (push || []).filter(d => d.A > .3);
+  const ring = r => {
+    c.beginPath();
+    if (!dents.length) { c.arc(cx, cy, r, 0, Math.PI * 2); return; }
+    const gr = eIO(cl01((r - R0) / RG));
+    for (let j = 0; j <= SEG; j++) {
+      const th = j / SEG * Math.PI * 2;
+      let D = 0;
+      for (const dn of dents) {
+        const d = Math.abs(((th - dn.phi) % (Math.PI * 2) + Math.PI * 3) % (Math.PI * 2) - Math.PI);   // Winkelabstand zur Delle
+        D += dn.A * Math.exp(-(d / dn.sig) * (d / dn.sig));
+      }
+      const rr = r - D * gr;
+      const x = cx + Math.cos(th) * rr, y = cy + Math.sin(th) * rr;
+      j ? c.lineTo(x, y) : c.moveTo(x, y);
+    }
+  };
+  c.strokeStyle = s.fg;
+  const n0 = Math.floor(s.t / step);
+  for (let n = n0; n > n0 - 40; n--) {
+    const age = s.t - n * step, a = age / L;
+    if (age < 0) continue;
+    const vN = cl01((Amax - age) / soft), vO = rst ? cl01((L - age) / soft) * (1 - eIO(F.rs)) : 0, vis = Math.max(vN, vO);   // ältere Kreise blenden weich aus
+    if (vis <= 0) break;
+    const gW = vN >= vO ? gN : 1;
+    const r = m0 * .02 + Rmax * Math.pow(a, .75);
+    c.globalAlpha = vis * seg(age, 0, B * .12) * (1 - .6 * Math.min(1, a));
+    c.lineWidth = Math.max(.8, m0 * (.012 + .065 * Math.min(1, gW)) * (1 - .85 * Math.min(1, a)));   // innen dick, nach außen dünn
+    ring(r); c.stroke();
+  }
+  c.globalAlpha = 1;
+}
+// Mosquito-Töne aus data.js: pro Ton die Hüllkurve aus der gezeichneten Tonhöhe (0 = unten, 1 = ganz oben) – steigt schnell an und fällt zum Tonende ab
+const MOSQ = (() => {
+  const E = (window.ELEMENTS || []).filter(e => /^trumpet-\d+$/.test(e.id)).sort((a, b) => a.t0 - b.t0);
+  const YB = 34.8, YT = 11.8, DT = .02;            // y-Werte der Zeichnung: unten (Ruhe) … oben (höchster Ton)
+  let cum = 0;
+  const notes = E.map(e => {
+    const segs = e.p.map(x => x[1].slice().sort((a, b) => a[0] - b[0])).filter(sg => sg.length > 1);
+    const len = Math.max(...segs.flatMap(sg => sg.map(q => q[0])));
+    const n = Math.ceil(len / DT) + 1, env = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      const x = i * DT; let best = 0;
+      for (const sg of segs) {
+        if (x < sg[0][0] || x > sg[sg.length - 1][0]) continue;
+        for (let j = 1; j < sg.length; j++) if (x <= sg[j][0]) {
+          const a = sg[j - 1], b = sg[j], u = b[0] > a[0] ? (x - a[0]) / (b[0] - a[0]) : 0;
+          best = Math.max(best, cl01((YB - (a[1] + (b[1] - a[1]) * u)) / (YB - YT))); break;
+        }
+      }
+      env[i] = best;
+    }
+    const o = { t0: e.t0, len, env, cum }; cum += len; return o;
+  });
+  const last = notes[notes.length - 1];
+  return { notes, a: notes.length ? notes[0].t0 - .2 : 0, z: last ? last.t0 + last.len + .4 : 1, total: cum };
+})();
+// Mosquito-Dellen für „Mosquito + Frog“: bei jedem Mosquito-Ton drücken drei unsichtbare Dellen von außen in die Kreise –
+// so tief, wie der Ton gerade hoch ist (anfangs stark, zum Tonende schwächer). Solange ein Ton klingt, wandern sie im Kreis weiter,
+// zwischen den Tönen bleiben sie stehen. Außerhalb der Mosquito-Spur läuft der Mosquito-Teil in der Vorschau als Schleife.
+function mosqDents(s) {
+  if (!MOSQ.notes.length) return null;
+  const m0 = Math.min(s.w, s.h), W = Math.PI / 3 / s.beat;                // 60° pro Schlag, solange ein Ton klingt
+  let t = s.t + OFFSET;                                                     // Song-Zeit wie in data.js
+  if (t < MOSQ.a || t >= MOSQ.z) { if (window.IDEEN_GATE) return null; const L = MOSQ.z - MOSQ.a; t = MOSQ.a + (((t - MOSQ.a) % L) + L) % L; }
+  let v = 0, run = 0;
+  for (const n of MOSQ.notes) {
+    if (t < n.t0) { run = n.cum; break; }
+    const x = t - n.t0;
+    if (x < n.len) { const i = x / .02, i0 = Math.floor(i), f = i - i0; v = n.env[i0] + ((n.env[i0 + 1] ?? 0) - n.env[i0]) * f; run = n.cum + x; break; }
+    run = n.cum + n.len;
+  }
+  const phi = -Math.PI / 2 + run * W, A = m0 * .3 * Math.pow(v, 1.15);
+  const wob = Math.sin(s.t * 2.3) * .18;                                    // leichtes Atmen – wirkt organischer
+  return [
+    { phi, A, sig: .3 },
+    { phi: phi + 2.05 + wob, A: A * .7, sig: .24 },
+    { phi: phi + 4.15 - wob * .7, A: A * .85, sig: .27 },
+  ];
 }
 const IDEAS = {
   flute: [
@@ -761,6 +907,18 @@ const IDEAS = {
       tag: '2 Arme im Wechsel · ⅓ Drehung / ½ Takt',
       draw(c, s) { roundSpiral2(c, s, FPC[19].def); },  // voll einstellbar: siehe roundSpiral2 / FPC[19]
     },
+    {
+      title: 'Strichringe zur Mitte',
+      text: 'Pro halben Takt erscheinen 8 Striche nacheinander (im 16tel) im Uhrzeigersinn rund um die Mitte, alle zeigen zur Mitte. Die nächsten 8 liegen genau dazwischen und ein Stück weiter außen – so wächst Ring um Ring nach außen, 16 Ringe lang (8 Takte). Ab dem 8. Ring wandern alle Striche langsam (immer schneller) zur Mitte und lösen sich dabei auf, je näher sie ihr kommen. Nach 16 Ringen ist alles verschwunden und es beginnt von vorn.',
+      tag: '8 Striche / ½ Takt · 16 Ringe',
+      draw(c, s) { strokeRings(c, s, false); },
+    },
+    {
+      title: 'Strichringe zur Mitte, versetzt',
+      text: 'Wie Idee 21, aber jeder neue Ring liegt in den Lücken zwischen allen Strichen davor (erst ½, dann ¼, ¾, ⅛ … versetzt) – so entstehen keine Speichen, sondern ein immer dichterer Strahlenkranz. Die Striche sind länger, lassen in der Mitte mehr Platz frei und reichen bis fast in die Ecken. Von Anfang an verblassen die inneren Striche – in einem Umkreis um die Mitte, der bis zur Hälfte (8. Ring) größer wird und dann so bleibt. Bis zur Hälfte wandern alle Striche ganz langsam nach außen. Ab dem 8. Ring kehren sie um und ziehen gestaffelt zur Mitte – der innerste zuerst, dann einer nach dem anderen weiter außen, der letzte ab seinem Erscheinen – und lösen sich dort auf. Nach 16 halben Takten sind alle in der Mitte verschwunden, dann beginnt es von vorn.',
+      tag: '8 Striche / ½ Takt · versetzt',
+      draw(c, s) { strokeRings(c, s, true); },
+    },
   ],
   trumpet: [
     {
@@ -884,26 +1042,7 @@ const IDEAS = {
       title: 'Echo',
       text: 'Aus der Mitte kommt alle halbe Schläge ein neuer Kreis (nur Kontur) und wächst nach außen – es füllt sich schnell. Der Kreis in der Mitte hat die dickste Kontur, nach außen werden sie dünner und blasser. Im Frog-Ablauf (6 · 2 · 4 · 4 Schläge) wächst das Echo, je länger ein Abschnitt dauert; beim Wechsel verschwinden weich die äußeren Kreise, die inneren bleiben.',
       tag: '6 · 2 · 4 · 4 Schläge',
-      draw(c, s) {
-        const B = s.beat, F = frogSeq(s), L = F.L, g = F.g, step = B / 2;   // alle halben Schläge ein neuer Kreis
-        const cx = s.w / 2, cy = s.h / 2, m0 = Math.min(s.w, s.h), Rmax = Math.hypot(cx, cy);
-        const rst = F.rs < 1, gN = rst ? F.gn : g;          // beim Neustart der Sequenz: neues Echo beginnt bei null, das alte läuft weiter nach außen und blendet nur aus
-        const Amax = gN * L, soft = B * .5;             // so alt (= so weit außen) dürfen Kreise gerade werden
-        c.strokeStyle = s.fg;
-        const n0 = Math.floor(s.t / step);
-        for (let n = n0; n > n0 - 40; n--) {
-          const age = s.t - n * step, a = age / L;
-          if (age < 0) continue;
-          const vN = cl01((Amax - age) / soft), vO = rst ? cl01((L - age) / soft) * (1 - eIO(F.rs)) : 0, vis = Math.max(vN, vO);   // ältere Kreise blenden weich aus
-          if (vis <= 0) break;
-          const gW = vN >= vO ? gN : 1;
-          const r = m0 * .02 + Rmax * Math.pow(a, .75);
-          c.globalAlpha = vis * seg(age, 0, B * .12) * (1 - .6 * Math.min(1, a));
-          c.lineWidth = Math.max(.8, m0 * (.012 + .065 * Math.min(1, gW)) * (1 - .85 * Math.min(1, a)));   // innen dick, nach außen dünn
-          c.beginPath(); c.arc(cx, cy, r, 0, Math.PI * 2); c.stroke();
-        }
-        c.globalAlpha = 1;
-      },
+      draw(c, s) { echoRings(c, s, null); },
     },
     {
       title: 'Verzerrter Kreis',
@@ -1007,6 +1146,14 @@ const IDEAS = {
         }
         c.globalAlpha = 1;
       },
+    },
+  ],
+  mosqfrog: [
+    {
+      title: 'Echo mit Mosquito-Delle',
+      text: 'Das Frog-Echo (alle halbe Schläge ein neuer Kreis aus der Mitte, im Frog-Ablauf 6 · 2 · 4 · 4 Schläge). Bei jedem Mosquito-Ton drücken drei unsichtbare Dellen von außen in die Kreise, wellig rundherum verteilt. Wie tief, folgt der Tonhöhe des Mosquito-Tons: am Anfang stark, zum Ende des Tons immer schwächer. Solange der Ton klingt, wandern die Dellen im Kreis weiter (60° pro Schlag), zwischen den Tönen bleiben sie stehen. Die Dellen hängen am Ort, nicht an den einzelnen Kreisen – beginnt das Echo neu, bleiben sie, wo sie sind.',
+      tag: 'Frog-Echo · Mosquito-Delle',
+      draw(c, s) { echoRings(c, s, mosqDents(s)); },
     },
   ],
   building: [

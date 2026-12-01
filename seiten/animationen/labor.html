@@ -204,6 +204,7 @@ header.nav .nc { justify-self: center; display: flex; align-items: center; }
   <p class="note">Alle Effekte laufen im Takt des Songs (auch bei Pause). Sag mir einfach die Nummer, z. B. „L7 größer und rot“ oder „L12 + L9 kombinieren“. Noch nicht gebaut, aber möglich: Bokeh-Lichtpunkte, Glitch-Streifen, Zoom-Blur, Verpixelung, Farbinvertierung auf dem Schlag, Lichtreflexe (Lens-Flare), Parallax-Tiefe, Papier-/Stofftextur, Spiegelungen am Boden. <b>Leertaste</b> = Play/Pause.</p>
 </main>
 <audio id="audio" src="../../assets/song.m4a" preload="metadata"></audio>
+<script src="../../assets/einzelbild.js"></script>
 <script src="../../assets/analysis.js"></script>
 <script src="effekte.js"></script>
 <script>
@@ -243,6 +244,7 @@ const audio = $('audio');
 let free = { perf: performance.now(), t: 0 };
 let lastCt = -1, lastP = 0;
 function now() {
+  if (Einzelbild.on) return Einzelbild.t;
   if (!audio.paused) { const ct = audio.currentTime, p = performance.now(); if (ct !== lastCt) { lastCt = ct; lastP = p; } return lastCt + Math.min(.25, (p - lastP) / 1000) * audio.playbackRate; }
   return free.t + (performance.now() - free.perf) / 1000;
 }
@@ -266,7 +268,7 @@ const root = document.documentElement;
 $('theme').onclick = () => { const n = root.dataset.theme === 'dark' ? 'light' : 'dark'; root.dataset.theme = n; try { localStorage.setItem('av-theme', n); } catch (e) {} readColors(); };
 
 function frame() {
-  const t = now(), tt = t - OFFSET, playing = !audio.paused, shown = playing ? t : (audio.currentTime || 0);
+  const t = now(), tt = t - OFFSET, playing = !audio.paused, shown = Einzelbild.bild(t, playing ? t : (audio.currentTime || 0));
   const s = { t: tt, bar: BAR, beat: BEAT, ...COL };
   for (const b of boxes) {
     const c = b.cv.getContext('2d'); c.setTransform(b.dpr, 0, 0, b.dpr, 0, 0); c.clearRect(0, 0, b.w, b.h);
@@ -278,6 +280,7 @@ function frame() {
   $('beatNow').innerHTML = playing ? `<b>Takt ${bar}</b> · Schlag ${beat}` : `Vorschau · Schlag ${beat}`;
   requestAnimationFrame(frame);
 }
+Einzelbild.start({ audio, dur: DUR, resync });
 $('tDur').textContent = fmt(DUR); $('prog').setAttribute('aria-valuemax', DUR.toFixed(1));
 sizeAll(); readColors(); requestAnimationFrame(frame);
 </script>

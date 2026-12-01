@@ -99,9 +99,9 @@ $('lgrid').addEventListener('click', ev => {
   else if (b.dataset.a === 'open') { const L = P.layers.find(l => l.kind === 'track' && l.anim === c.id) || layerById('track:' + c.tr.key); if (L.anim !== c.id) { L.anim = c.id; L.P = {}; refresh('lvit'); } setWs('studio'); select(L.id); }
 });
 
-const labT = () => audio.paused ? free.t + (performance.now() - free.perf) / 1000 : nowT();
+const labT = () => Einzelbild.on ? Einzelbild.t : audio.paused ? free.t + (performance.now() - free.perf) / 1000 : nowT();
 function laborFrame(dt) {
-  const t = labT(), tt = t - OFFSET, playing = !audio.paused, scan = (performance.now() / 1000 * 3) % DUR, shown = playing ? t : scan;
+  const t = labT(), tt = t - OFFSET, playing = !audio.paused, scan = (performance.now() / 1000 * 3) % DUR, shown = Einzelbild.bild(t, playing ? t : scan);
   const env = { t, shown, dt, fr: frN0, gate: false }; window.IDEEN_GATE = false;
   for (const c of labCards) {
     if (!c.cv._vis || !c.cv._w) continue; const cv = c.cv, W = cv._w, H = cv._h, dpr = cv._dpr, ctx = cv.getContext('2d');

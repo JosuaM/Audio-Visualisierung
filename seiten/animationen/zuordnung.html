@@ -252,6 +252,7 @@ header.nav .nc { justify-self: center; display: flex; align-items: center; }
 <audio id="audio" src="../../assets/song.m4a" preload="metadata"></audio>
 
 <script id="zuordnung-data">window.ZUORDNUNG={"t":1795029347907,"by":{"flute":{"anim":"flute:15","P":{}},"trumpet":{"anim":"trumpet:0","P":{}},"frog":{"anim":"frog:2","P":{}},"building":{"anim":"building:0","P":{}},"riser":{"anim":"riser:1","P":{}},"jagd":{"anim":"jagd:0","P":{}},"drums":{"anim":"drums:2","P":{}},"ring":{"anim":"ring:10","P":{}}}};</script>
+<script src="../../assets/einzelbild.js"></script>
 <script src="../../assets/analysis.js"></script>
 <script src="../../assets/data.js"></script>
 <script>window.IDEEN_GATE = false;   // wird je Bild vom Haken „nur animieren, wenn die Spur klingt“ gesetzt: dann beginnen die Animationen erst mit dem Einsatz der Spur</script>
@@ -451,6 +452,7 @@ const audio = $('audio');
 let free = { perf: performance.now(), t: 0 };
 let lastCt = -1, lastP = 0, sT = 0, sP = 0, sOk = false;
 function now() {
+  if (Einzelbild.on) return Einzelbild.t;
   if (!audio.paused) {
     const ct = audio.currentTime, p = performance.now();
     if (ct !== lastCt) { lastCt = ct; lastP = p; }
@@ -486,7 +488,7 @@ const root = document.documentElement;
 $('theme').onclick = () => { const n = root.dataset.theme === 'dark' ? 'light' : 'dark'; root.dataset.theme = n; try { localStorage.setItem('av-theme', n); } catch (e) {} readColors(); };
 
 function frame() {
-  const t = now(), tt = t - OFFSET, playing = !audio.paused, shown = playing ? t : (audio.currentTime || 0);
+  const t = now(), tt = t - OFFSET, playing = !audio.paused, shown = Einzelbild.bild(t, playing ? t : (audio.currentTime || 0));
   const s = { t: tt, bar: BAR, beat: BEAT, phase: ((tt / BAR) % 1 + 1) % 1, ...COL }, only = $('onlyAct').checked;
   window.IDEEN_GATE = only;              // ohne Haken laufen alle Animationen frei und überall im Song
   for (const b of boxes) {
@@ -502,6 +504,7 @@ function frame() {
   requestAnimationFrame(frame);
 }
 
+Einzelbild.start({ audio, dur: DUR, resync });
 $('tDur').textContent = fmt(DUR); $('prog').setAttribute('aria-valuemax', DUR.toFixed(1));
 boxes.forEach(refresh); saveUi(); sizeAll(); readColors();
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => boxes.forEach(b => fitTrk(b.el.querySelector('select.trk'))));

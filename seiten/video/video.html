@@ -252,6 +252,7 @@ dialog.ap::backdrop { background: rgba(0,0,0,.55); }
   <p class="note">Hier werden die Animationen aller Tonspuren übereinander auf einer großen Bühne abgespielt – jede nur dann, wenn ihre Spur im Song klingt. Standard ist die Auswahl aus der <a href="../animationen/zuordnung.html" style="color:var(--accent)">Animations-Zuordnung</a>; pro Spur kann hier jede Animation gewählt oder ausgeblendet werden – ein Klick auf die Auswahl öffnet die Übersicht der Animationsideen, dort einfach auf die gewünschte klicken. Der Kreis neben der Auswahl schaltet zwischen Weiß und Spurfarbe um. <b>Leertaste</b> = Play/Pause, <b>F</b> = Vollbild.</p>
 </main>
 <audio id="audio" src="../../assets/song.m4a" preload="metadata"></audio>
+<script src="../../assets/einzelbild.js"></script>
 <script src="../../assets/analysis.js"></script>
 <script src="../../assets/data.js"></script>
 <script>window.IDEEN_GATE = true;</script>
@@ -308,6 +309,7 @@ const audio = $('audio');
 let free = { perf: performance.now(), t: 0 };
 let lastCt = -1, lastP = 0, sT = 0, sP = 0, sOk = false;
 function now() {
+  if (Einzelbild.on) return Einzelbild.t;
   if (!audio.paused) {
     const ct = audio.currentTime, p = performance.now();
     if (ct !== lastCt) { lastCt = ct; lastP = p; }
@@ -477,7 +479,7 @@ dlg.addEventListener('click', ev => {
 dlg.addEventListener('close', () => { pTiles = []; dlg.innerHTML = ''; });
 function drawPicker() {
   if (!dlg.open || !pTiles.length) return;
-  const t = pClock.t + (performance.now() - pClock.perf) / 1000 - OFFSET, dpr = Math.min(2, window.devicePixelRatio || 1);
+  const t = (Einzelbild.on ? Einzelbild.t : pClock.t + (performance.now() - pClock.perf) / 1000) - OFFSET, dpr = Math.min(2, window.devicePixelRatio || 1);
   const s = { t, bar: BAR, beat: BEAT, phase: ((t / BAR) % 1 + 1) % 1, ...COL, col: COL.fg };
   const gate = window.IDEEN_GATE; window.IDEEN_GATE = false;    // in der Übersicht alles zeigen, nicht nur wenn die Spur klingt
   for (const p of pTiles) {
@@ -491,11 +493,11 @@ function drawPicker() {
 
 function frame() {
   drawPicker();
-  const t = now(), tt = t - OFFSET, playing = !audio.paused, shown = playing ? t : (audio.currentTime || 0);
+  const t = now(), tt = t - OFFSET, playing = !audio.paused, shown = Einzelbild.bild(t, playing ? t : (audio.currentTime || 0));
   const s0 = { t: tt, bar: BAR, beat: BEAT, phase: ((tt / BAR) % 1 + 1) % 1, ...COL }, only = $('onlyAct').checked;
   window.IDEEN_GATE = only;
   const c = cv.getContext('2d'); c.setTransform(DPR, 0, 0, DPR, 0, 0); c.clearRect(0, 0, SW, SH);
-  const live = [], dt = Math.min(.1, (performance.now() - (frame.p || performance.now())) / 1000); frame.p = performance.now();
+  const live = [], dt = Einzelbild.dt(Math.min(.1, (performance.now() - (frame.p || performance.now())) / 1000)); frame.p = performance.now();
   const kk = 1 - Math.exp(-dt * 7);
   const order = G.hier ? rankAt(shown) : [], vis = order.filter(k => ST[k] && ST[k].on && ST[k].anim), nR = vis.length;
   const sounding = TRACKS.filter(tr => ST[tr.key].on && ST[tr.key].anim && tr.raw.some(([a, z]) => shown >= a && shown < z)).map(tr => tr.key);
@@ -544,6 +546,7 @@ function frame() {
   const bar = $('lanes').querySelector('.bar'); if (bar) $('ph').style.left = (bar.offsetLeft + bar.offsetWidth * pct / 100) + 'px';
   requestAnimationFrame(frame);
 }
+Einzelbild.start({ audio, dur: DUR, resync });
 $('tDur').textContent = fmt(DUR); $('prog').setAttribute('aria-valuemax', DUR.toFixed(1));
 initState(false); refreshUi(); sizeStage(); readColors();
 loadZ().then(by => { ZBY = by; let had = false; try { had = !!localStorage.getItem(LS); } catch (e) {} if (!had) { initState(true); persist(); refreshUi(); } });

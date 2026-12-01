@@ -577,7 +577,7 @@
     const h = api.host;
     if (h) {
       loopWork(h);                           // Keyframes folgen der Abspielposition; in der Pause steht das Bild genau dort
-      const playing = h.playing(), t = playing ? h.time() : K.snap(h.time(), h.dur);
+      const playing = h.playing(), t = playing || (window.Einzelbild && Einzelbild.on) ? h.time() : K.snap(h.time(), h.dur);
       sb = { ...sb, kt: t }; if (!playing && hasKf()) sb.t = t - h.offset;
       if (Math.abs(t - E.ph) > 1e-4) { E.ph = t; refreshKfRows(); }
       E.tl.tick(t, playing);

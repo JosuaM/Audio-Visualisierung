@@ -983,6 +983,12 @@ const IDEAS = {
       tag: '8 Punkte / ½ Takt · 16 Ringe',
       draw(c, s) { dotRings(c, s); },
     },
+    {
+      title: 'Wirbel aus Kreisen',
+      text: 'Pro halben Takt wird ein Ring aus 8 kleinen Kreisen gezeichnet – nur die Kontur, einer nach dem anderen im 16tel im Uhrzeigersinn, und jeder Kreis zeichnet sich selbst im Uhrzeigersinn. Der nächste Ring liegt weiter außen, seine Kreise sind größer und ein Stück im Uhrzeigersinn weitergedreht. So reihen sich die Kreise von innen nach außen zu 8 Spiralarmen – nach 16 Ringen (8 Takten) steht ein Wirbel aus Kreisen. Dann verblasst er, während innen schon der erste Ring der nächsten Runde entsteht. Das Ganze dreht sich ganz langsam im Uhrzeigersinn.',
+      tag: '8 Kreise / ½ Takt · 16 Ringe',
+      draw(c, s) { circleVortex(c, s); },
+    },
   ],
   trumpet: [
     {
@@ -2200,6 +2206,57 @@ function wanderCircle(c, s, P) {         // Idee 4: Kugel(n) wandern von Platz z
       const p = (t - t0) / D; ball(m + p * p * (3 - 2 * p) + off, A, j);
     }
   }
+}
+// Idee 24: Wirbel aus Kreisen – Ring um Ring aus 8 Kreis-Konturen; jeder Ring ist größer und etwas weitergedreht, so entstehen 8 Spiralarme
+function circleVortex(c, s, O = {}) {   // O.fill = gefüllte Kreise (wachsen aus dem Mittelpunkt) · O.size = Kreisgröße im Verhältnis zum Abstand zur Mitte
+  // Für Videoidee 3: O.connect 0 … 1 = die 8 Kugeln jedes Rings ziehen sich zu Bögen auseinander, bis sie eine geschlossene Kreiskontur bilden ·
+  // O.collapse 0 … 1 = die fertigen Kreise ziehen sich zur Mitte zusammen, bis sie als ein kleiner Kreis genau dort liegen, wo der erste Echo-Kreis entsteht ·
+  // O.scale = alle Ringe größer (wandern nach außen) · O.alpha = Deckkraft ·
+  // O.trail = wie „Fallender Kreis mit Nachbildern“: eine Kugel wandert mit Nachbildern von Platz zu Platz die Ringe entlang und lässt an jedem Platz eine Kugel liegen
+  const N = 8, RINGS = 16, T = s.bar / 2, step = T / N, DRAW = step * .9;   // ein Kreis pro 16tel, er zeichnet sich in 90 % davon
+  const m0 = Math.min(s.w, s.h), cx = s.w / 2, cy = s.h / 2;
+  const R0 = m0 * .045, R1 = m0 * .43, Q = Math.pow(R1 / R0, 1 / (RINGS - 1));   // Abstand zur Mitte wächst von Ring zu Ring um den gleichen Faktor
+  const TW = Math.PI * 2 / N * .32;               // jeder Ring ist um ein Drittel der Lücke weitergedreht → die Kreise reihen sich zu Spiralarmen
+  const rot = s.t / (s.bar * 16) * Math.PI * 2;   // ganz langsame Drehung im Uhrzeigersinn (eine Umdrehung in 16 Takten)
+  const u = O.connect || 0, sc = O.scale || 1, A = O.alpha ?? 1, v = O.collapse || 0;
+  const LW = Math.max(1.5, m0 * (.006 + .006 * v)), RC = m0 * .02;   // LW: Dicke der fertigen Kreiskontur (beim Zusammenziehen so dick wie ein neuer Echo-Kreis) · RC: Radius eines neuen Echo-Kreises
+  c.strokeStyle = s.fg; c.fillStyle = s.fg; c.lineWidth = Math.max(1.2, m0 * .0035);
+  const paint = (q, alpha) => {
+    for (let k = 0; k < RINGS; k++) {
+      const Rk = R0 * Math.pow(Q, k) * sc, R = Rk + (RC - Rk) * v, r = R0 * Math.pow(Q, k) * (O.size || .16);
+      for (let i = 0; i < N; i++) {
+        const tA = (k * N + i) * step; if (q < tA) return;
+        const p = eOut(cl01((q - tA) / DRAW)), ang = -Math.PI / 2 + i * Math.PI * 2 / N + k * TW + rot;
+        const x = cx + Math.cos(ang) * R, y = cy + Math.sin(ang) * R, a0 = ang + Math.PI;   // Kontur beginnt an der Seite zur Mitte
+        c.globalAlpha = alpha; c.beginPath();
+        if (O.fill && u > 0) {                         // Kugel zieht sich entlang ihres Rings zum Bogen; ab u = 1 berühren sich die Bögen → geschlossener Kreis
+          const half = Math.max(.002, u * Math.PI / N * 1.02);
+          c.lineCap = u >= 1 ? 'butt' : 'round'; c.lineWidth = Math.max(LW, 2 * r * p + (LW - 2 * r * p) * eIO(u));
+          c.arc(cx, cy, R, ang - half, ang + half); c.stroke();
+        }
+        else if (O.fill) { c.arc(x, y, Math.max(.1, r * (O.trail ? 1 : p)), 0, Math.PI * 2); c.fill(); }
+        else { c.arc(x, y, r, a0, a0 + p * Math.PI * 2); c.stroke(); }
+      }
+    }
+  };
+  const [n, q] = loop(s.t, RINGS * T);
+  if (n > 0 && q < T && !u) paint(RINGS * T, 1 - eIO(q / T));   // der fertige Wirbel der letzten Runde verblasst, während der neue beginnt
+  paint(O.done ? RINGS * T : q, A);                // O.done: alle 16 Ringe vollständig (Videoidee 3 nach dem Wirbel)
+  if (O.trail && !O.done && u < .5 && q < RINGS * N * step) {   // die wandernde Kugel: von Platz g zu Platz g+1 in einer 16tel, dahinter blassere Nachbilder
+    const at = gf => {                             // Lage bei „Platz gf“ (Kommazahl): Abstand und Winkel zwischen zwei Plätzen weich verbunden
+      const g0 = Math.max(0, Math.floor(gf)), fr = eIO(cl01(gf - g0)), P = g => { const k = Math.min(RINGS - 1, Math.floor(g / N)), Rk = R0 * Math.pow(Q, k) * sc;
+        return [Rk + (RC - Rk) * v, -Math.PI / 2 + g * Math.PI * 2 / N + k * TW + rot, R0 * Math.pow(Q, k) * (O.size || .16)]; };
+      const a = P(g0), b = P(g0 + 1), R = a[0] + (b[0] - a[0]) * fr, an = a[1] + (b[1] - a[1]) * fr, r = a[2] + (b[2] - a[2]) * fr;
+      return [cx + Math.cos(an) * R, cy + Math.sin(an) * R, r];
+    };
+    const g = q / step;
+    for (let j = 6; j >= 0; j--) {
+      const gj = g - j * .14; if (gj < 0) continue;
+      const [x, y, r] = at(gj); c.globalAlpha = A * (1 - 2 * u) * (j ? .4 * (1 - j / 7) : .6);
+      c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill();
+    }
+  }
+  c.globalAlpha = 1; c.lineCap = 'butt';
 }
 function spiralIn(c, s, P) {          // Idee 16: Spirale nach innen – voll einstellbar (Standardwerte = Original)
   const N = 8, T = s.bar / 2, step = T / N;       // 8 Nachbilder pro halben Takt

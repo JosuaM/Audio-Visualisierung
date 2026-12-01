@@ -154,6 +154,19 @@ header.nav .nc { justify-self: center; display: flex; align-items: center; }
 .plist li.on b { color: var(--accent); }
 .plist li .tm2 { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--faint); white-space: nowrap; }
 .stage .now { position: absolute; left: 10px; top: 8px; font-size: 11px; font-weight: 600; color: var(--muted); pointer-events: none; }
+/* Vollbild: Fortschrittsleiste unten, erscheint, wenn die Maus in den unteren Bereich kommt */
+.stage .fsbar { display: none; position: absolute; left: 0; right: 0; bottom: 0; padding: 26px 24px 18px; align-items: center; gap: 14px; cursor: default;
+  background: linear-gradient(to top, rgba(0,0,0,.72), rgba(0,0,0,0)); color: #fff; opacity: 0; transition: opacity .25s; }
+.stage:fullscreen .fsbar, .stage:-webkit-full-screen .fsbar, .stage.full .fsbar { display: flex; }
+.stage.bar .fsbar { opacity: 1; }
+.fsbar button { flex: none; width: 38px; height: 38px; border-radius: 50%; border: 0; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; cursor: pointer; }
+.fsbar button svg { width: 18px; height: 18px; fill: currentColor; }
+.fsbar .fst { flex: none; font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums; min-width: 92px; }
+.fsbar .fsprog { position: relative; flex: 1; height: 30px; cursor: pointer; touch-action: none; }
+.fsbar .fsprog::before { content: ""; position: absolute; left: 0; right: 0; top: 12px; height: 6px; border-radius: 3px; background: rgba(255,255,255,.28); }
+.fsbar .fsfill { position: absolute; left: 0; top: 12px; height: 6px; border-radius: 3px; background: var(--accent); width: 0; }
+.fsbar .fsknob { position: absolute; top: 8px; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: var(--accent); left: 0; }
+.fsbar .fshint { flex: none; font-size: 11px; color: rgba(255,255,255,.6); }
 </style>
 </head>
 <body>
@@ -266,7 +279,7 @@ function buildRings(c, s, t, from, drums) {
   spaceBg(c, s, '#05060a', '#0b0d14');
   if (inner >= far) return;
   c.save(); c.translate(cx, cy + oy); c.scale(sx, tilt);
-  c.fillStyle = '#ffe2b0'; c.shadowColor = '#ffcf8a'; c.shadowBlur = m0 * .02;
+  c.fillStyle = MF_WARM; c.shadowColor = MF_GLOW; c.shadowBlur = m0 * .02;
   c.beginPath(); c.arc(0, 0, outer, 0, Math.PI * 2);
   if (inner > .5) { c.moveTo(inner, 0); c.arc(0, 0, inner, 0, Math.PI * 2); }
   c.fill('evenodd'); c.restore();
@@ -274,30 +287,269 @@ function buildRings(c, s, t, from, drums) {
 // Übergang von den Strichringen zum Echo: Der fette Kreis, zu dem alle Striche verschmolzen sind, ist der allererste Echo-Kreis – ganz nah
 // herangezoomt. Einen Schlag lang zoomt das Bild heraus: Er wird kleiner und dünner, bis er genau als erster Kreis in der Mitte des Echos sitzt,
 // und läuft dann wie alle anderen nach außen. tau = Sekunden seit Beginn des Übergangs, echo(s) zeichnet das Echo.
-function zoomOut(c, s, tau, echo) {
+function zoomOut(c, s, tau, echo, zoom = true) {   // zoom = false (Idee 3): kein Herauszoomen – der kleine Kreis aus der Überleitung wird direkt zum ersten Echo-Kreis
   const D = s.beat, step = s.beat / 2;                               // Dauer des Herauszoomens · Abstand der Echo-Kreise
   if (tau < 0 || tau >= D) { echo(s); return; }
   echo({ ...s, hide: Math.round((s.t - tau) / step) + 1 });          // der erste sichtbare Echo-Kreis entsteht einen halben Schlag nach dem Einsatz
   const m0 = Math.min(s.w, s.h), cx = s.w / 2, cy = s.h / 2, Rmax = Math.hypot(cx, cy);
-  const z = 1 - eIO(tau / D), a = Math.max(0, tau - step) / (6 * s.beat);   // z: 1 = ganz nah … 0 = am Platz · a = Alter dieses Kreises
+  const z = zoom ? 1 - eIO(tau / D) : 0, a = Math.max(0, tau - step) / (6 * s.beat);   // z: 1 = ganz nah … 0 = am Platz · a = Alter dieses Kreises
   const r = echoR(m0, Rmax, a) + (m0 * FAT.R - echoR(m0, Rmax, 0)) * z;
   const lw = echoW(m0, frogSeq(s).g, a), dents = (mosqDents(s) || []).map(d => ({ ...d, A: d.A * (1 - z) })).filter(d => d.A > .3);
   c.save(); c.strokeStyle = s.fg; c.lineWidth = lw + (m0 * FAT.W - lw) * z;
   c.globalAlpha = 1 - .6 * a * (1 - z);
   dentCircle(c, cx, cy, r, m0, dents); c.closePath(); c.stroke(); c.restore();
 }
+// Kamerafahrt für Videoidee 1: k = 0 → Blick von unten auf das Echo mit Mosquito-Dellen (gespiegelt wie von unten durch eine Glasplatte),
+// dann dreht sich das Echo nach hinten weg (oberer Rand vom Betrachter weg): erst genau von der Seite (der Vulkan hängt nach unten), dann über
+// den Blick von oben weiter bis k = 1 schräg von oben, genau wie Variation 1d „Im Raum – Vulkan mit Dellen“. Farbe und Schein blenden wie bei Idee 2 über.
+// Die Punkte werden einzeln umgerechnet (statt die Zeichenfläche zu stauchen), damit die Linien auch beim Blick von der Seite nicht verschwinden.
+function echoOrbit(c, s, k) {
+  const e = eIO(cl01(k)), idea = ideaIn('mosqfrog', MF);
+  c.save(); c.globalAlpha = e; spaceBg(c, s, '#05060a', '#0b0d14'); c.restore();
+  const cx = s.w / 2, cy = s.h / 2, m0 = Math.min(s.w, s.h), step = s.beat / 2, F = frogSeq(s);
+  const tilt1 = .36 + .1 * Math.sin(s.t / (s.bar * 8) * Math.PI * 2);
+  const phi = -Math.PI / 2 - (Math.PI * 3 / 2 - Math.asin(tilt1)) * e;   // Blickwinkel: −90° von unten … −180° von der Seite … −270° von oben … ≈ −339° (= 21°) schräg von oben – das Echo kippt nach hinten weg
+  const S = Math.sin(phi), C = Math.cos(phi), sx = 1 + .12 * e, oy = m0 * .14 * e;
+  const t0 = s.t - Math.floor(s.t / step) * step;
+  let nB = 0, H = 0;
+  const P = (x, y) => [cx + (x - cx) * sx, cy + oy + (y - cy) * S - H * C];
+  const W = new Proxy(c, {
+    get(t, key) {
+      if (key === 'beginPath') return () => { H = MF_VOLCANO((t0 + nB * step) / F.L, F.g, m0); nB++; t.beginPath(); };
+      if (key === 'moveTo' || key === 'lineTo') return (x, y) => { const q = P(x, y); t[key](q[0], q[1]); };
+      if (key === 'arc') return (x, y, r, a0, a1) => { const n = Math.max(8, Math.ceil(Math.abs(a1 - a0) / (Math.PI * 2) * 160)); for (let j = 0; j <= n; j++) { const th = a0 + (a1 - a0) * j / n, q = P(x + Math.cos(th) * r, y + Math.sin(th) * r); t.lineTo(q[0], q[1]); } };
+      const v = t[key]; return typeof v === 'function' ? v.bind(t) : v;
+    },
+    set(t, key, v) { t[key] = v; return true; },
+  });
+  const fg = /^#[0-9a-f]{6}$/i.test(s.fg) ? mixHex(s.fg, MF_WARM, e) : (e < .5 ? s.fg : MF_WARM);
+  c.shadowColor = MF_GLOW; c.shadowBlur = m0 * .02 * e;
+  idea.draw(W, { ...s, fg });
+  c.shadowBlur = 0;
+}
+// Videoidee 3: Der Vulkan (Variation 1d, Kamera von der Seite) erweitert sich zum Turm, der dauerhaft nach oben wächst (Variation 1e).
+// Echo und Turm erzeugen ihre Kreise im selben Raster (alle halben Schläge einer) – jeder Kreis gleitet hier von seinem Platz im Vulkan zu seinem
+// Platz im Turm: die älteren wandern weiter nach unten, die Kamera zoomt dabei kurz etwas heraus, und unten tauchen die älteren Kreise des Turms auf.
+// u = 0 sieht genau aus wie echoCam(…, 1), u = 1 genau wie ringTower mit den Einstellungen von 1e.
+const TOWER_1E = s => { const m0 = Math.min(s.w, s.h); return { dents: true, col: a => mixHex('#fff1d6', '#ffb867', a), sway: u => m0 * .04 * Math.sin(u * 1.3) }; };
+function volcanoToTower(c, s, u) {
+  if (u >= 1) { ringTower(c, s, TOWER_1E(s)); return; }
+  spaceBg(c, s, '#05060a', '#0b0d14');
+  const B = s.beat, step = B / 2, F = frogSeq(s), L = F.L, cx = s.w / 2, cy = s.h / 2, m0 = Math.min(s.w, s.h), Rmax = Math.hypot(cx, cy);
+  // Vulkan (wie echoCam bei k = 1 und echoRings)
+  const tiltE = .36 + .1 * Math.sin(s.t / (s.bar * 8) * Math.PI * 2), sx = 1.12, oy = m0 * .14;
+  const rst = F.rs < 1, gN = rst ? F.gn : F.g, Amax = gN * L, soft = B * .5;
+  // Turm (wie ringTower)
+  const v = m0 * .05 / step, headY = s.h * .3, tiltT = .3 + .08 * Math.sin(s.t / (s.bar * 8) * Math.PI * 2);
+  const dents = (mosqDents(s) || []).filter(d => d.A > .3);
+  const rgb = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+  const mixRGB = (A, Z, k) => `rgb(${A.map((x, i) => Math.round(x + (Z[i] - x) * k)).join(',')})`;
+  const cE = rgb(MF_WARM), cT0 = rgb('#fff1d6'), cT1 = rgb('#ffb867');
+  const z = 1 - .2 * Math.sin(Math.PI * u);        // kurz herauszoomen
+  const base = c.getTransform();
+  c.lineJoin = 'round';
+  const n0 = Math.floor(s.t / step);
+  for (let n = n0 - 70; n <= n0; n++) {             // von unten (alt) nach oben (neu)
+    const age = s.t - n * step; if (age < 0) continue;
+    // Platz im Vulkan
+    const a = age / L, vN = cl01((Amax - age) / soft), vO = rst ? cl01((L - age) / soft) * (1 - eIO(F.rs)) : 0, vis = Math.max(vN, vO);
+    const rA = echoR(m0, Rmax, a), alA = vis * seg(age, 0, B * .12) * (1 - .6 * Math.min(1, a)), lwA = echoW(m0, vN >= vO ? gN : 1, a);
+    const yA = cy + oy - MF_VOLCANO(a, F.g, m0);
+    // Platz im Turm
+    const h = n * step * v, yB = headY + age * v, uT = h / m0;
+    const shape = cl01(.5 + .3 * Math.sin(uT * 2.1) + .2 * Math.sin(uT * 5.3 + 1)), grow = eOut(cl01(age / (B * 1.1)));
+    const rB = m0 * (.05 + .3 * shape) * grow * (1 + .2 * cl01(age / F.L)) * (.85 + .3 * F.g);
+    const fade = yB > s.h + m0 * .6 ? 0 : 1 - cl01((yB - headY) / (s.h * .8));
+    const alB = rB < .5 ? 0 : fade * (.35 + .65 * grow), lwB = Math.max(.7, m0 * .012 * (.5 + .9 * shape)), xB = cx + m0 * .04 * Math.sin(uT * 1.3);
+    const al = alA + (alB - alA) * u; if (al <= .01) continue;
+    const r = rA + (rB - rA) * u, kT = cl01(age / (B * 12)), col = mixRGB(cE, cT0.map((x, i) => x + (cT1[i] - x) * kT), u);
+    const X = cx + (xB - cx) * u, Y = yA + (yB - yA) * u, ty = 1 + (tiltT - 1) * u, gr = eIO(cl01((r - m0 * .05) / (m0 * .55)));
+    c.setTransform(base); c.translate(cx, cy); c.scale(z, z); c.translate(X - cx, Y - cy); c.scale(sx + (1 - sx) * u, tiltE + (1 - tiltE) * u);
+    c.globalAlpha = al; c.strokeStyle = col; c.shadowColor = u < .5 ? MF_GLOW : col; c.shadowBlur = m0 * (.02 - .005 * u) * z;
+    c.lineWidth = lwA + (lwB - lwA) * u;
+    c.beginPath();
+    for (let j = 0; j <= 160; j++) {
+      const th = j / 160 * Math.PI * 2; let D = 0;
+      for (const dn of dents) { const d = Math.abs(((th - dn.phi) % (Math.PI * 2) + Math.PI * 3) % (Math.PI * 2) - Math.PI); D += dn.A * Math.exp(-(d / dn.sig) * (d / dn.sig)); }
+      const rr = Math.max(.5, r - D * gr), px = Math.cos(th) * rr, py = Math.sin(th) * rr * ty;
+      j ? c.lineTo(px, py) : c.moveTo(px, py);
+    }
+    c.stroke();
+  }
+  c.setTransform(base); c.shadowBlur = 0; c.globalAlpha = 1;
+}
+// Videoidee 3, Building-Teil: Pro Takt fallen im Building-Rhythmus zwei kleine Kugeln (Schlag 1 und 2) genau durch das Loch des obersten Rings
+// in den Turm – immer auf der Mittelachse des Turms, also durch jeden Ring hindurch – und unten aus dem Bild. Mit dem nächsten Ton (Schlag 3) läuft
+// eine Welle von unten nach oben durch den ganzen Turm: Wo sie gerade ist, leuchten die Ringe hell auf und wackeln seitlich; zu Schlag 4 klingt es ab.
+// build = Building-Einsatz (Songzeit), t = Songzeit
+function towerDrops(c, s, t, build) {
+  const B = s.beat, m0 = Math.min(s.w, s.h), cx = s.w / 2;
+  const p0 = t - build, k = Math.floor(p0 / s.bar), p = p0 - k * s.bar;   // Runde k (je ein Takt), p = Zeit im Takt
+  const base = TOWER_1E(s), v = m0 * .05 / (B / 2), headY = s.h * .3;
+  const axisX = y => cx + base.sway((headY + s.t * v - y) / m0);        // Mitte des Turms auf Höhe y
+  // Welle ab Schlag 3: Front läuft von unterhalb des Bildes bis über den obersten Ring, dahinter glimmt es nach
+  const on = k >= 0 && p >= 2 * B, q = on ? cl01((p - 2 * B) / (1.5 * B)) : 0;
+  const yw = s.h + m0 * .15 - (s.h + m0 * .15 - (headY - m0 * .2)) * eOut(q), all = on ? 1 - cl01((p - 3.3 * B) / (.7 * B)) : 0;
+  const boost = y => { if (!all) return 0; const d = y - yw; return all * Math.min(1, Math.exp(-((d / (m0 * .14)) ** 2)) + (d > 0 ? .35 * Math.exp(-d / (m0 * .45)) : 0)); };
+  ringTower(c, s, { ...base,
+    boost: (u, y) => boost(y),
+    sway: (u, tt) => { const y = headY + s.t * v - u * m0, b = boost(y); return base.sway(u, tt) + (b > .01 ? m0 * .03 * b * Math.sin(2 * Math.PI * 8 * t + y / (m0 * .05)) : 0); } });
+  if (k < 0) return;
+  // die beiden Kugeln: klein (passen durch jeden Ring), fallen immer schneller auf der Achse des Turms
+  const r = m0 * .014, top = -m0 * .05, bot = s.h + m0 * .05, DUR = .95 * B;
+  c.save(); c.fillStyle = '#fff6e4'; c.shadowColor = MF_GLOW; c.shadowBlur = m0 * .025;
+  for (const t0 of [0, B]) {
+    if (p < t0 || p >= t0 + DUR) continue;
+    const f = (p - t0) / DUR, y = top + (bot - top) * (.3 * f + .7 * f * f);
+    c.beginPath(); c.arc(axisX(y), y, r, 0, Math.PI * 2); c.fill();
+  }
+  c.restore();
+}
+// Videoidee 3, Riser und Drums: Die Kamera steigt nach oben, bis sie von oben in den Turm (1e) schaut, dann taucht sie immer schneller hinunter.
+// Ganz unten im Turm (hinter den Ringen) liegt ein goldener Ball, in den die Building-Kugeln fallen. Die beiden Kugeln, die noch fallen, sieht man bis
+// in den Ball fallen; während die Kamera hinabtaucht, fliegen zwei weitere vom Bildrand herein. Jede, die ankommt, lässt den Ball vibrieren und
+// aufleuchten. Beim Hinabtauchen verschwinden die Ringe, am Ende ist nur noch der Ball in der Bildmitte da.
+// Ab den Drums (Ringtone): In Schlag 1, 2 und 3 fliegen je zwei Ringe von außen (von hinter der Kamera) auf den Ball zu und werden von ihm
+// aufgenommen, in Schlag 4 stößt der Ball auf jeder 16tel eine Kugel aus. Dazu vibriert er bei jedem Drum-Schlag.
+// k1 = 0 … 1: Kamera schwenkt nach oben (Anfang genau wie ringTower) · k2 = 0 … 1: Hinabtauchen · build / riser / drums: Einsätze (Songzeit)
+function towerDive(c, s, t, k1, k2, build, riser, drums) {
+  spaceBg(c, s, '#05060a', '#0b0d14');
+  const B = s.beat, step = B / 2, F = frogSeq(s), m0 = Math.min(s.w, s.h), cx = s.w / 2, cy = s.h / 2, base = TOWER_1E(s);
+  const v = m0 * .05 / step, headY = s.h * .3, headH = s.t * v, Yp = headH - (cy - headY);   // Yp: Höhe, die anfangs in der Bildmitte liegt
+  const tilt = .3 + .08 * Math.sin(s.t / (s.bar * 8) * Math.PI * 2), phi0 = Math.asin(tilt);
+  const e1 = eIO(cl01(k1)), e2 = cl01(k2), phi = phi0 + (Math.PI / 2 - phi0) * e1, sinP = Math.sin(phi), cosP = Math.cos(phi), A = cosP / Math.cos(phi0);
+  const D = m0 * 1.1, invD = e1 / D;
+  // Ball ganz unten: liegt fest im Raum (der Turm wächst weiter nach oben, der Ball bleibt unten)
+  const Yb = (riser - OFFSET) * v - m0 * 1.9, ballR = m0 * .07, Xb = base.sway(Yb / m0);
+  const xShift = Xb * e1;                                             // die Kamera rückt beim Schwenken so zur Seite, dass der Ball genau in der Mitte liegt
+  const ZB = Yb - Yp, DIST = m0 * .6, flyEnd = D - DIST - ZB;          // am Ende: Ball in festem Abstand vor der Kamera
+  const fly = m0 * .35 * e1 + (flyEnd - m0 * .35 * e1) * Math.pow(e2, 2.4);   // erst etwas näher, dann immer schneller hinunter
+  const proj = (x, Y, z) => { const Yc = (Y - Yp) * A - z * sinP, Zc = (Y - Yp) * sinP + z * cosP + fly, f = 1 / (1 - Zc * invD); return [cx + (x - xShift) * f, cy - Yc * f, f, Zc]; };
+  const ringsA = 1 - eIO(cl01(e2 * 1.35));                            // beim Hinabtauchen verschwinden die Ringe ganz
+  const deep = s.h * .8 + m0 * 2.4 * e1;
+  const dents = (mosqDents(s) || []).filter(d => d.A > .3);
+  // --- fallende Building-Kugeln: dieselbe Bahn wie in towerDrops, weiter bis in den Ball; nach dem Riser gestartete kommen schräg vom Bildrand
+  const top = -m0 * .05, bot = s.h + m0 * .05, DUR = .95 * B, r = m0 * .014;
+  const dropAt = f => (top - headY) + (bot - top) * (.3 * f + .7 * f * f);   // Abstand unter dem Kopf
+  const arriveF = t0 => { let lo = 0, hi = 8; for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; ((t0 + m * DUR - OFFSET) * v - dropAt(m) <= Yb) ? hi = m : lo = m; } return hi; };
+  let bump = 0, flash = [];
+  const falling = [];
+  const k0 = Math.floor((t - build) / s.bar);
+  for (let k = Math.max(0, k0 - 2); k <= k0; k++) for (const o of [0, B]) {
+    const t0 = build + k * s.bar + o; if (t0 >= drums) continue;
+    const f = (t - t0) / DUR; if (f < 0) continue;
+    const fa = arriveF(t0), ta = t0 + fa * DUR;
+    if (f >= fa) { const dt = t - ta; bump = Math.max(bump, Math.exp(-dt * 5)); if (dt < .6) flash.push(dt); continue; }
+    if (t < riser) continue;                                         // vor dem Riser zeichnet towerDrops die Kugeln
+    const Y = headH - dropAt(f), late = build + k * s.bar > riser;   // nur die Runde, die erst nach dem Riser beginnt
+    const side = late ? (1 - f / fa) : 0, ang = (k * 2 + o / B) * 2.4 + 1;   // späte Kugeln: kommen schräg von außen und treffen unten genau den Ball
+    falling.push([Xb + Math.cos(ang) * m0 * .9 * side, Y, Math.sin(ang) * m0 * .9 * side]);
+  }
+  // --- Ball: zuerst (er liegt unten, hinter allen Ringen)
+  const [bx, by, fB] = proj(Xb, Yb, 0);
+  const hit = t >= drums - .02 ? (t - drums) - Math.floor((t - drums) / B) * B : 1e9, envD = Math.exp(-hit * 7);
+  // Ringtone (ab den Drums): pro Takt in Schlag 1–3 je zwei Ringe herein (in der Mitte des Schlags und eine 16tel später), in Schlag 4 vier Kugeln raus
+  const RT = [], EJ = [];
+  let envR = 0;
+  if (t >= drums) {
+    const kb = Math.floor((t - drums) / s.bar);
+    for (const kk of [kb - 1, kb]) {
+      if (kk < 0) continue;
+      const bb = (t - drums - kk * s.bar) / B;
+      for (let j = 0; j < 6; j++) {
+        const tAn = Math.floor(j / 2) + .5 + (j % 2) * .25, tIn = tAn - .45;
+        if (bb >= tIn && bb < tAn) RT.push({ e: (bb - tIn) / (tAn - tIn), j, kk });
+        else if (bb >= tAn) envR = Math.max(envR, Math.exp(-(bb - tAn) * B * 9));
+      }
+      for (let i = 0; i < 4; i++) { const tO = 3 + i / 4, f = (bb - tO) / .4; if (f >= 0 && f < 1) EJ.push({ f, a: rnd(kk, i, 91) * Math.PI * 2 }); if (f >= 0 && f < .5) envR = Math.max(envR, (1 - f * 2) * .8); }
+    }
+  }
+  const drawBall = () => {
+    if (fB <= 0) return;
+    const R0 = ballR * fB * (1 + .14 * envD + .16 * bump + .1 * envR), w = s.t;
+    const g = c.createRadialGradient(bx - R0 * .35, by - R0 * .4, R0 * .05, bx, by, R0 * 1.05);
+    g.addColorStop(0, '#fffaf0'); g.addColorStop(.35, '#ffe2ae'); g.addColorStop(.8, '#f0b56c'); g.addColorStop(1, '#c98a4a');
+    c.save(); c.fillStyle = g; c.shadowColor = '#ffd59a'; c.shadowBlur = m0 * (.03 + .08 * envD + .1 * bump + .05 * envR) * Math.min(2.5, fB);
+    c.beginPath();
+    for (let j = 0; j <= 120; j++) {
+      const a = j / 120 * Math.PI * 2;
+      const org = .018 * Math.sin(3 * a + w * 1.3) + .012 * Math.sin(5 * a - w * 1.9);   // ganz leichtes Wabern – bleibt eine Kugel
+      const vib = envD * (.16 * Math.sin(5 * a + hit * 40 + w * 6) + .09 * Math.sin(3 * a - hit * 25) + .05 * Math.sin(9 * a + hit * 60))
+                + bump * (.14 * Math.sin(6 * a + w * 30) + .06 * Math.sin(11 * a - w * 22)) + envR * .08 * Math.sin(4 * a + w * 18);
+      const rr = R0 * (1 + org + vib);
+      j ? c.lineTo(bx + Math.cos(a) * rr, by + Math.sin(a) * rr) : c.moveTo(bx + Math.cos(a) * rr, by + Math.sin(a) * rr);
+    }
+    c.closePath(); c.fill(); c.restore();
+    for (const dt of flash) {                                         // Lichteffekt beim Aufprall: ein heller Ring breitet sich vom Ball aus
+      const k = dt / .6; c.save(); c.globalAlpha = (1 - k) * .8; c.strokeStyle = '#fff1d6'; c.shadowColor = '#ffd59a'; c.shadowBlur = m0 * .04;
+      c.lineWidth = Math.max(1, m0 * .012 * (1 - k) * Math.min(2.5, fB)); c.beginPath(); c.arc(bx, by, R0 * (1 + 3.5 * eOut(k)), 0, Math.PI * 2); c.stroke(); c.restore();
+    }
+  };
+  drawBall();
+  // --- Ringe des Turms (vor dem Ball)
+  c.lineJoin = 'round';
+  if (ringsA > .01) {
+    const n0 = Math.floor(s.t / step);
+    for (let n = n0 - 90; n <= n0; n++) {           // von unten (alt, weit weg) nach oben (neu, nah)
+      const h = n * step, Y = h * v, age = s.t - h; if (age < 0 || Y < Yb + ballR * 1.5) continue;   // unter dem Ball gibt es keine Ringe
+      const drop = headH - Y; if (drop > Math.max(s.h + m0 * .6 - headY, deep)) continue;
+      const u = Y / m0, shape = cl01(.5 + .3 * Math.sin(u * 2.1) + .2 * Math.sin(u * 5.3 + 1)), grow = eOut(cl01(age / (B * 1.1)));
+      const R = m0 * (.05 + .3 * shape) * grow * (1 + .2 * cl01(age / F.L)) * (.85 + .3 * F.g);
+      const fade = 1 - cl01(drop / deep); if (R < .5 || fade <= 0) continue;
+      const X = base.sway(u), [, , fC, ZC] = proj(X, Y, 0);
+      const near = invD > 0 ? cl01((D - ZC) / (m0 * .35)) : 1; if (near <= 0 || fC <= 0) continue;
+      const col = base.col(cl01(age / (B * 12)));
+      c.strokeStyle = col; c.shadowColor = col; c.shadowBlur = m0 * .015;
+      c.globalAlpha = fade * (.35 + .65 * grow) * near * ringsA; c.lineWidth = Math.max(.7, m0 * .012 * (.5 + .9 * shape)) * Math.min(6, fC);
+      const gr = eIO(cl01((R - m0 * .05) / (m0 * .55)));
+      c.beginPath();
+      for (let j = 0; j <= 120; j++) {
+        const th = j / 120 * Math.PI * 2; let Dn = 0;
+        for (const dn of dents) { const d = Math.abs(((th - dn.phi) % (Math.PI * 2) + Math.PI * 3) % (Math.PI * 2) - Math.PI); Dn += dn.A * Math.exp(-(d / dn.sig) * (d / dn.sig)); }
+        const rr = Math.max(.5, R - Dn * gr), [px, py] = proj(X + Math.cos(th) * rr, Y, Math.sin(th) * rr);
+        j ? c.lineTo(px, py) : c.moveTo(px, py);
+      }
+      c.stroke();
+    }
+  }
+  c.shadowBlur = 0; c.globalAlpha = 1;
+  // --- fallende Kugeln (vor den Ringen gezeichnet, sie sind innen im Turm)
+  for (const [x, Y, z] of falling) {
+    const [px, py, fP] = proj(x, Y, z); if (fP <= 0 || fP > 8) continue;
+    c.save(); c.fillStyle = '#fff6e4'; c.shadowColor = MF_GLOW; c.shadowBlur = m0 * .025;
+    c.beginPath(); c.arc(px, py, Math.max(.6, r * fP), 0, Math.PI * 2); c.fill(); c.restore();
+  }
+  // --- Ringtone: Ringe fliegen von außen auf den Ball, ausgestoßene Kugeln fliegen hinaus
+  if (fB > 0) {
+    const Rb = ballR * fB, far = Math.hypot(s.w, s.h) * .75;
+    for (const { e, j, kk } of RT) {
+      const q = Math.pow(e, 1.6), R = far + (Rb - far) * q, wob = (rnd(kk, j, 93) - .5) * .5;
+      c.save(); c.strokeStyle = base.col(.35); c.shadowColor = '#ffd59a'; c.shadowBlur = m0 * .02; c.globalAlpha = Math.min(1, e * 4) * (1 - Math.pow(e, 8) * .6);
+      c.lineWidth = Math.max(1.2, m0 * (.03 - .022 * q)); c.beginPath(); c.ellipse(bx, by, R, R * (1 + wob * (1 - q) * .3), wob, 0, Math.PI * 2); c.stroke(); c.restore();
+    }
+    for (const { f, a } of EJ) {
+      const d = Rb + (far - Rb) * eIn(f), rr = m0 * .025 * (1 + 1.5 * f);
+      const g = c.createRadialGradient(bx + Math.cos(a) * d - rr * .3, by + Math.sin(a) * d - rr * .3, rr * .1, bx + Math.cos(a) * d, by + Math.sin(a) * d, rr);
+      g.addColorStop(0, '#fffaf0'); g.addColorStop(.6, '#ffd59a'); g.addColorStop(1, '#e0a05a');
+      c.save(); c.fillStyle = g; c.shadowColor = '#ffd59a'; c.shadowBlur = m0 * .03;
+      c.beginPath(); c.arc(bx + Math.cos(a) * d, by + Math.sin(a) * d, rr, 0, Math.PI * 2); c.fill(); c.restore();
+    }
+  }
+  c.globalAlpha = 1;
+}
 const VIDEO_IDEAS = [
   (() => {
     const mf = barAt(9);                                             // nach 16 halben Takten sind die Flute-Striche in der Mitte verschwunden – hier setzen Mosquito und Frog ein
-    const end = nextEntry(mf, ['flute', 'trumpet', 'frog']);         // bis die nächste Spur dazukommt (Building)
-    const CAM = 10;                                                  // Sekunden vor dem Ende, ab denen die Kamera zur Seite fährt
+    const end = nextEntry(mf, ['flute', 'trumpet', 'frog']);         // bis die nächste Spur dazukommt (Building) – das Building selbst kommt hier nicht mehr vor
+    const CAM_AT = mf + 3, CAM_DUR = 4;                              // Kamerafahrt genauso schnell wie bei Idee 2: ab 3 Sekunden nach Mosquito und Frog, 4 Sekunden lang
+    const v22c = typeof VARIATIONS !== 'undefined' && VARIATIONS.find(v => v.spur === 'flute' && v.idee === S22 && v.title === 'Mit Nachbild');
     return {
       title: 'Strichringe → Echo mit Mosquito-Dellen',
-      text: 'Zu Beginn die Flute-Strichringe (Idee 22): Ring um Ring nach außen, dann ziehen sie gestaffelt in die Mitte. Sobald sie verschwunden sind, setzen Mosquito und Frog ein und das Frog-Echo mit den Mosquito-Dellen übernimmt – bis die nächste Spur (Building) dazukommt. In den letzten 10 Sekunden davor fährt die Kamera weich von oben zur Seite: Die Kreise kippen in den Raum, die Mitte hebt sich zum leuchtenden Vulkan, und am Ende sieht man genau die Variation 1d „Im Raum – Vulkan mit Dellen“.',
+      text: 'Zu Beginn die Flute-Strichringe mit Nachbildern (Variation 22c): Ring um Ring nach außen, dann ziehen sie gestaffelt in die Mitte. Sobald sie verschwunden sind, setzen Mosquito und Frog ein und das Frog-Echo mit den Mosquito-Dellen übernimmt – zuerst von unten gesehen. Kurz danach dreht sich das Echo in 4 Sekunden nach hinten weg, die Kamera wandert von unten um das Echo herum – über den Blick von der Seite und von oben – bis schräg von oben. Die Farbe wird dabei warm und die Mitte hebt sich zum leuchtenden Vulkan – am Ende sieht man genau die Variation 1d „Im Raum – Vulkan mit Dellen“, bis die nächste Spur (Building) dazukommt.',
       parts: [
-        { anim: 'flute:21', from: 0, to: mf },
-        // die letzten 10 Sekunden: Kamera fährt von oben zur Seite – am Ende steht genau Variation 1d „Im Raum – Vulkan mit Dellen“
-        { anim: 'mosqfrog:0', from: mf, to: end, note: 'zum Schluss Kamerafahrt zur Seite → Variation 1d', draw: (c, s, t) => typeof echoCam === 'function' ? echoCam(c, s, (t - (end - CAM)) / CAM) : animOf('mosqfrog:0').draw(c, s) },   // ohne variationen.js: einfach das Original
+        { anim: 'flute:21', from: 0, to: mf, note: 'als Variation 22c mit Nachbildern', draw: (c, s) => v22c ? v22c.draw(c, s) : animOf('flute:21').draw(c, s) },
+        // Kamera von unten um das Echo herum nach schräg oben – am Ende steht genau Variation 1d „Im Raum – Vulkan mit Dellen“
+        { anim: 'mosqfrog:0', from: mf, to: end, note: 'erst von unten · ab 3 s nach Einsatz schwenkt die Kamera um das Echo herum nach schräg oben → Variation 1d', draw: (c, s, t) => typeof MF_VOLCANO !== 'undefined' ? echoOrbit(c, s, (t - CAM_AT) / CAM_DUR) : animOf('mosqfrog:0').draw(c, s) },   // ohne variationen.js: einfach das Original
       ],
     };
   })(),
@@ -319,17 +571,49 @@ const VIDEO_IDEAS = [
       ],
     };
   })(),
+  (() => {
+    const mf = barAt(9);                                             // nach 16 Ringen (8 Takten) steht der Wirbel – hier setzen Mosquito und Frog ein
+    const build = barAt(19) + BEAT;                                  // Building-Einsatz: ab hier fallen Kugeln in den Turm
+    const end = barAt(25);                                           // bis die Drums kommen (laut Klanghierarchie sind Mosquito und Frog bis dahin zu sehen)
+    const riser = entry('riser'), RISE = 2;                          // mit dem Riser steigt die Kamera in 2 Sekunden nach oben, dann taucht sie bis zu den Drums hinunter
+    const fin = DUR;                                                 // danach: nur noch der goldene Ball, der mit den Drums vibriert – bis zum Ende des Songs
+    const JOIN = BEAT * 1.5, PULL = BEAT * 2;                        // im letzten Takt verbinden sich die Kugeln jedes Rings zu einer Kreiskontur (1½ Schläge), dann ziehen sich die
+                                                                     // 16 Kreise im letzten halben Takt zur Mitte zusammen – zu einem kleinen Kreis, genauso groß und dick wie der erste
+                                                                     // Echo-Kreis. Dieser Kreis bleibt stehen und läuft mit Mosquito und Frog als erster Echo-Kreis nach außen (kein schwarzes Bild).
+    const CAM_AT = mf + 3, CAM_DUR = 4;                              // Kamerafahrt zur Seite wie bei Idee 2: ab 3 Sekunden nach Mosquito und Frog, 4 Sekunden lang
+    const TW = barAt(16), TW_END = barAt(17);                        // um Sekunde 32: der Vulkan erweitert sich in einem Takt zum Turm (Variation 1e) – fertig, wenn der Mosquito/Frog-Ablauf neu beginnt
+    const V = { fill: true, size: .1, trail: true };   // trail: eine Kugel wandert mit Nachbildern die Ringe entlang und lässt an jedem Platz eine Kugel liegen
+    return {
+      title: 'Wirbel aus Kreisen → Echo mit Mosquito-Dellen',
+      text: 'Zu Beginn der Wirbel aus gefüllten Kreisen (Variation 24a), gezeichnet wie beim fallenden Kreis mit Nachbildern: Eine Kugel wandert mit Nachbildern im Uhrzeigersinn von Platz zu Platz und lässt an jedem eine Kugel liegen – pro halbem Takt ein Ring aus 8 Kugeln, 16 Ringe lang, bis 8 Spiralarme stehen. Im letzten Takt vor Mosquito und Frog ziehen sich die 8 Kugeln jedes Rings zu Bögen auseinander und verbinden sich zu einer Kreiskontur – aus dem Wirbel werden 16 Kreise. Im letzten halben Takt ziehen sich alle 16 Kreise weich zur Mitte zusammen, bis sie ein kleiner Kreis sind – genauso groß und dick wie der erste Kreis des Frog-Echos. Er bleibt stehen und läuft mit Mosquito und Frog als erster Echo-Kreis nach außen – fließend geht es ins Echo mit den Mosquito-Dellen über, ohne dass das Bild leer wird. Kurz danach kippt die Kamera wie bei Idee 2 schnell zur Seite zum leuchtenden Vulkan (Variation 1d „Im Raum – Vulkan mit Dellen“). Um Sekunde 32 (Takt 16) erweitert sich der Vulkan: Die Kreise wandern immer weiter nach unten, die Kamera zoomt kurz heraus, und man erkennt einen Turm aus Kreisen, der die ganze Zeit nach oben wächst (Variation 1e „Im Raum – dauerhaft nach oben“). Mit dem Building fallen in jedem Takt zwei kleine Kugeln (Schlag 1 und 2) genau durch das Loch des obersten Rings in den Turm, auf seiner Achse durch alle Ringe hindurch und unten aus dem Bild. Auf Schlag 3 läuft eine Welle von unten nach oben durch den ganzen Turm: Die Ringe leuchten hell auf und wackeln seitlich, zu Schlag 4 klingt es ab. Mit dem Riser steigt die Kamera nach oben, bis man von oben in den Turm schaut – ganz unten, unter der Spirale, liegt ein goldener Ball, in den die Kugeln fallen; jede, die ankommt, lässt ihn vibrieren und aufleuchten. Dann taucht die Kamera immer schneller hinunter, zwei weitere Kugeln fliegen vom Bildrand herein, die Ringe verschwinden, und am Ende ist nur noch der Ball in der Bildmitte da. Mit Drums und Ringtone vibriert er bei jedem Schlag, in Schlag 1, 2 und 3 fliegen je zwei Ringe von außen auf ihn zu und werden aufgenommen, und in Schlag 4 stößt er vier Kugeln nacheinander aus – bis zum Ende.',
+      parts: [
+        { anim: 'flute:23', from: 0, to: mf, note: 'als Variation 24a gefüllt · am Ende verbinden sich die Kugeln zu 16 Kreisen, die zur Mitte ziehen',
+          draw: (c, s, t) => circleVortex(c, s, { ...V, connect: eIO(clamp((t - (mf - PULL - JOIN)) / JOIN, 0, 1)), collapse: eIO(clamp((t - (mf - PULL)) / PULL, 0, 1)) }) },
+        { anim: 'mosqfrog:0', from: mf, to: TW, note: 'beginnt mit dem Kreis, zu dem die 16 Kreise verschmolzen sind · ab 3 s nach Einsatz kippt die Kamera zur Seite → Variation 1d',
+          draw: (c, s, t) => zoomOut(c, s, t - mf, ss => echoCam(c, ss, (t - CAM_AT) / CAM_DUR), false) },
+        { anim: 'mosqfrog:0', from: TW, to: build, note: 'die Kreise wandern weiter nach unten, die Kamera zoomt heraus → Variation 1e „Im Raum – dauerhaft nach oben“',
+          draw: (c, s, t) => volcanoToTower(c, s, eIO(clamp((t - TW) / (TW_END - TW), 0, 1))) },
+        { anim: 'building:0', from: build, to: riser, note: 'pro Takt fallen 2 kleine Kugeln durch das Loch des obersten Rings durch den Turm, auf Schlag 3 läuft eine Leucht- und Wackelwelle von unten nach oben',
+          draw: (c, s, t) => towerDrops(c, s, t, build) },
+        { anim: 'riser:0', from: riser, to: end, note: 'die Kamera steigt nach oben und taucht in den Turm hinunter, die letzten Kugeln fallen bis in den Ball ganz unten',
+          draw: (c, s, t) => towerDive(c, s, t, (t - riser) / RISE, (t - riser - RISE) / (end - riser - RISE), build, riser, end) },
+        { anim: 'ring:0', from: end, to: fin, note: 'nur noch der goldene Ball: vibriert mit den Drums; im Ringtone-Rhythmus fliegen je zwei Ringe auf ihn zu, in Schlag 4 stößt er vier Kugeln aus',
+          draw: (c, s, t) => towerDive(c, s, t, 1, 1, build, riser, end) },
+      ],
+    };
+  })(),
 ];
 
 /* ---------- Kästen ---------- */
 const partAt = (v, t) => v.parts.find(p => t >= p.from && t < p.to) || null;
 $('grid').innerHTML = VIDEO_IDEAS.map((v, i) => `<article class="box" data-i="${i}">
-  <div class="stage" title="Klicken für Vollbild"><canvas></canvas><span class="now"></span><span class="fsl">${i + 1} · ${esc(v.title)} — Esc oder Klick zum Beenden</span></div>
+  <div class="stage" title="Klicken für Vollbild"><canvas></canvas><span class="now"></span><span class="fsl">${i + 1} · ${esc(v.title)} — Esc oder Klick zum Beenden</span>
+    <div class="fsbar"><button class="fsplay" aria-label="Abspielen"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z"/></svg></button><span class="fst"></span><div class="fsprog" role="slider" aria-label="Position im Song"><div class="fsfill"></div><div class="fsknob"></div></div><span class="fshint">← → 5 s</span></div></div>
   <div class="cap"><h3><span class="n">${i + 1}</span>${esc(v.title)}</h3><p>${esc(v.text)}</p>
     <div class="parts" title="Abschnitte – klicken springt dorthin">${v.parts.map((p, j) => `<i data-j="${j}" style="left:${p.from / DUR * 100}%;width:${(p.to - p.from) / DUR * 100}%;--tc:var(--c${rowOf(p.anim)})"></i>`).join('')}<span class="ph"></span></div>
     <ol class="plist">${v.parts.map((p, j) => { const it = animOf(p.anim); return `<li data-j="${j}" style="--tc:var(--c${rowOf(p.anim)})"><i></i><span><b>${esc(nameOf(p.anim))} · ${+p.anim.split(':')[1] + 1}</b> ${esc(it ? it.title : '(fehlt)')}${p.note ? ` <em>(${esc(p.note)})</em>` : ''}</span><span class="tm2">${fmt(p.from)} – ${fmt(p.to)}</span></li>`; }).join('')}</ol>
   </div></article>`).join('');
-const boxes = [...document.querySelectorAll('.box')].map(el => ({ el, v: VIDEO_IDEAS[+el.dataset.i], cv: el.querySelector('canvas'), now: el.querySelector('.now'), ph: el.querySelector('.ph'), segs: [...el.querySelectorAll('.parts i')], lis: [...el.querySelectorAll('.plist li')] }));
+const boxes = [...document.querySelectorAll('.box')].map(el => ({ el, v: VIDEO_IDEAS[+el.dataset.i], cv: el.querySelector('canvas'), now: el.querySelector('.now'), ph: el.querySelector('.ph'), segs: [...el.querySelectorAll('.parts i')], lis: [...el.querySelectorAll('.plist li')], stage: el.querySelector('.stage'), fsfill: el.querySelector('.fsfill'), fsknob: el.querySelector('.fsknob'), fst: el.querySelector('.fst'), fsplay: el.querySelector('.fsplay') }));
 function sizeAll() {
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   for (const b of boxes) { const r = b.cv.getBoundingClientRect(), W = Math.max(1, Math.round(r.width * dpr)), H = Math.max(1, Math.round(r.height * dpr)); if (b.cv.width !== W || b.cv.height !== H) { b.cv.width = W; b.cv.height = H; } b.w = r.width; b.h = r.height; b.dpr = dpr; }
@@ -361,9 +645,33 @@ audio.addEventListener('play', setPlayUi); audio.addEventListener('pause', setPl
   p.addEventListener('pointerdown', ev => { drag = true; p.setPointerCapture(ev.pointerId); seek(at(ev)); });
   p.addEventListener('pointermove', ev => { if (drag) seek(at(ev)); });
   p.addEventListener('pointerup', () => { drag = false; });
-  p.addEventListener('keydown', ev => { if (ev.key === 'ArrowRight') seek(now() + BAR); if (ev.key === 'ArrowLeft') seek(now() - BAR); });
 }
 window.addEventListener('keydown', ev => { if (ev.code === 'Space' && !/INPUT|TEXTAREA|SELECT|BUTTON/.test(ev.target.tagName)) { ev.preventDefault(); togglePlay(); } });
+// Pfeil links / rechts: 5 Sekunden zurück / vor (überall auf der Seite, auch im Vollbild)
+window.addEventListener('keydown', ev => {
+  if (/INPUT|TEXTAREA|SELECT/.test(ev.target.tagName)) return;
+  const d = ev.key === 'ArrowRight' ? 5 : ev.key === 'ArrowLeft' ? -5 : 0;
+  if (d) { ev.preventDefault(); seek(now() + d); showBar(); }
+});
+// Vollbild-Leiste: einblenden, wenn die Maus in den unteren Bereich kommt (oder beim Springen), nach 2 Sekunden Ruhe wieder ausblenden
+let barTimer = 0;
+const fsStage = () => document.fullscreenElement || document.webkitFullscreenElement || document.querySelector('.stage.full');
+function showBar() { const st = fsStage(); if (!st) return; st.classList.add('bar'); clearTimeout(barTimer); barTimer = setTimeout(() => { if (!st.dataset.low) st.classList.remove('bar'); }, 2000); }
+window.addEventListener('mousemove', ev => {
+  const st = fsStage(); if (!st || !st.classList.contains('stage')) return;
+  const low = ev.clientY > window.innerHeight - 120 || !!ev.target.closest('.fsbar');
+  st.dataset.low = low ? '1' : '';
+  if (low) { st.classList.add('bar'); clearTimeout(barTimer); } else st.classList.remove('bar');   // oben im Bild: Leiste weg
+});
+document.addEventListener('fullscreenchange', () => document.querySelectorAll('.stage.bar').forEach(st => st.classList.remove('bar')));
+document.querySelectorAll('.fsbar').forEach(bar => {
+  bar.addEventListener('click', ev => { ev.stopPropagation(); if (ev.target.closest('.fsplay')) togglePlay(); });   // Klicks in der Leiste beenden das Vollbild nicht
+  const pr = bar.querySelector('.fsprog'); let drag = false;
+  const at = ev => { const r = pr.getBoundingClientRect(); return clamp((ev.clientX - r.left) / r.width, 0, 1) * DUR; };
+  pr.addEventListener('pointerdown', ev => { drag = true; pr.setPointerCapture(ev.pointerId); seek(at(ev)); });
+  pr.addEventListener('pointermove', ev => { if (drag) seek(at(ev)); });
+  pr.addEventListener('pointerup', () => { drag = false; });
+});
 $('grid').addEventListener('click', ev => {
   const pr = ev.target.closest('.parts'); if (pr) { const r = pr.getBoundingClientRect(); seek(clamp((ev.clientX - r.left) / r.width, 0, 1) * DUR); return; }
   const li = ev.target.closest('.plist li'); if (li) { seek(VIDEO_IDEAS[+li.closest('.box').dataset.i].parts[+li.dataset.j].from + .01); return; }
@@ -388,6 +696,12 @@ function frame() {
     const lbl = p ? `${nameOf(p.anim)} · ${+p.anim.split(':')[1] + 1}` : (t >= Math.max(...b.v.parts.map(x => x.to)) ? 'Ende der Idee – ab hier noch nichts festgelegt' : '');
     if (b.now.textContent !== lbl) b.now.textContent = lbl;
     b.ph.style.left = (t / DUR * 100) + '%';
+    if (b.stage.classList.contains('bar')) {                          // Vollbild-Leiste nur aktualisieren, wenn sie zu sehen ist
+      b.fsfill.style.width = (t / DUR * 100) + '%'; b.fsknob.style.left = (t / DUR * 100) + '%';
+      const ft = fmt(t) + ' / ' + fmt(DUR); if (b.fst.textContent !== ft) b.fst.textContent = ft;
+      const ico = audio.paused ? '<path d="M8 5.5v13l11-6.5z"/>' : '<rect x="6.5" y="5" width="4" height="14" rx="1"/><rect x="13.5" y="5" width="4" height="14" rx="1"/>';
+      if (b.fsplay.dataset.p !== String(audio.paused)) { b.fsplay.dataset.p = String(audio.paused); b.fsplay.querySelector('svg').innerHTML = ico; b.fsplay.setAttribute('aria-label', audio.paused ? 'Abspielen' : 'Pause'); }
+    }
     b.segs.forEach((el, k) => el.classList.toggle('on', k === j)); b.lis.forEach((el, k) => el.classList.toggle('on', k === j));
   }
   const tc = fmt(t); if ($('tCur').textContent !== tc) $('tCur').textContent = tc;

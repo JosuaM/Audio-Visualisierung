@@ -315,8 +315,8 @@ function rectEach(s, draw) {
 }
 const S21 = 'Strichringe zur Mitte';
 // Spirale nach außen mit 4 Armen (wie 17b) in eine beliebige Zeichenfläche
-function fourArms(x, s, t, fg) {
-  for (let k = 0; k < 4; k++) { x.save(); x.translate(s.w / 2, s.h / 2); x.rotate(k * Math.PI / 2); x.translate(-s.w / 2, -s.h / 2); ideaOf(SPO).draw(x, { ...s, t, fg: typeof fg === 'function' ? fg(k) : fg }); x.restore(); }
+function fourArms(x, s, t, fg, arms = 4) {   // arms = 2: zwei Arme, genau gegenüber
+  for (let k = 0; k < arms; k++) { x.save(); x.translate(s.w / 2, s.h / 2); x.rotate(k * Math.PI * 2 / arms); x.translate(-s.w / 2, -s.h / 2); ideaOf(SPO).draw(x, { ...s, t, fg: typeof fg === 'function' ? fg(k) : fg }); x.restore(); }
   x.globalAlpha = 1;
 }
 const BOKEH = ['#ffb347', '#ff7a3d', '#3fd0c9', '#ffd27a', '#d65cff', '#ff9a5a', '#5aa8ff', '#ff5f8f'];
@@ -453,6 +453,8 @@ function echoSpace(c, s, height, idea = ideaIn('frog', FE)) {
 }
 // Kamerafahrt für die Videoidee „Strichringe → Echo mit Mosquito-Dellen“: k = 0 → Blick von oben (genau das Original „Echo mit Mosquito-Delle“),
 // k = 1 → Blick von der Seite, genau wie Variation 1d „Im Raum – Vulkan mit Dellen“. Dazwischen kippt die Kamera weich, der Berg wächst, Farben und Schein blenden über.
+// warme Farbe der Kamerafahrt in den Videoideen – bewusst wenig gesättigt, damit der Schein auf Schwarz nicht rötlich-braun wirkt
+const MF_WARM = '#fff0d8', MF_GLOW = '#fff3e2';
 const MF_VOLCANO = (a, g, m0) => m0 * .42 * eOut(g) * (1 - Math.min(1, a)) ** 1.6;
 function echoCam(c, s, k, flat = 0) {          // flat 0 … 1: der Berg sinkt zur flachen Scheibe zusammen
   const e = eIO(cl01(k)), idea = ideaIn('mosqfrog', MF);
@@ -462,8 +464,8 @@ function echoCam(c, s, k, flat = 0) {          // flat 0 … 1: der Berg sinkt z
   const tilt1 = .36 + .1 * Math.sin(s.t / (s.bar * 8) * Math.PI * 2), tilt = 1 + (tilt1 - 1) * e, sx = 1 + .12 * e, oy = m0 * .14 * e;
   const t0 = s.t - Math.floor(s.t / step) * step;
   const W = wrapCtx(c, { begin: n => { const a = (t0 + n * step) / F.L; c.setTransform(base); c.translate(cx, cy + oy); c.scale(sx, tilt); c.translate(-cx, -cy - MF_VOLCANO(a, F.g, m0) * e * (1 - flat) / tilt); } });
-  const fg = /^#[0-9a-f]{6}$/i.test(s.fg) ? mixHex(s.fg, '#ffe2b0', e) : (e < .5 ? s.fg : '#ffe2b0');
-  c.shadowColor = '#ffcf8a'; c.shadowBlur = m0 * .02 * e;
+  const fg = /^#[0-9a-f]{6}$/i.test(s.fg) ? mixHex(s.fg, MF_WARM, e) : (e < .5 ? s.fg : MF_WARM);
+  c.shadowColor = MF_GLOW; c.shadowBlur = m0 * .02 * e;
   idea.draw(W, { ...s, fg });
   c.setTransform(base); c.shadowBlur = 0;
 }
@@ -532,7 +534,7 @@ function fvRing(c, cx, cy, R, A, t, sy = 1) {
 }
 // Turm aus Ringen, der dauerhaft nach oben wächst; die Kamera fährt mit. Alle halben Schläge kommt oben ein neuer Ring dazu (wie beim Echo).
 // Die Breite hängt von der Höhe ab → der Turm wird mal weit, mal eng. O.distort = verzerrte Ringe (Frog 2), O.sway = seitliches Schwanken, O.col(age01) = Farbe,
-// O.echo = Größe und Anzahl wie beim Echo (wächst mit dem Frog-Ablauf), O.dents = Mosquito-Dellen
+// O.echo = Größe und Anzahl wie beim Echo (wächst mit dem Frog-Ablauf), O.dents = Mosquito-Dellen, O.boost(u, y) = 0 … 1 zusätzliches Leuchten je Ring (Videoidee 3)
 function ringTower(c, s, O) {
   spaceBg(c, s, '#05060a', '#0b0d14');
   const m0 = Math.min(s.w, s.h), step = s.beat / 2, F = frogSeq(s), v = m0 * .05 / step, headY = s.h * .3;
@@ -553,8 +555,9 @@ function ringTower(c, s, O) {
     const x = s.w / 2 + (O.sway ? O.sway(u, s.t) : 0), fade = (1 - cl01((y - headY) / (s.h * .8))) * ev;
     if (R < .5 || fade <= 0) continue;
     const col = O.col(cl01(age / (s.beat * 12)));
-    c.strokeStyle = col; c.shadowColor = col; c.shadowBlur = m0 * .015;
-    c.globalAlpha = fade * (.35 + .65 * grow); c.lineWidth = Math.max(.7, m0 * .012 * (.5 + .9 * shape));
+    const bo = O.boost ? O.boost(u, y) : 0;
+    c.strokeStyle = bo > .01 ? toWhite(col, Math.min(1, bo * .8)) : col; c.shadowColor = bo > .01 ? '#ffd9a0' : col; c.shadowBlur = m0 * .015 * (1 + 4 * bo);
+    c.globalAlpha = Math.min(1, fade * (.35 + .65 * grow) * (1 + 1.5 * bo)); c.lineWidth = Math.max(.7, m0 * .012 * (.5 + .9 * shape)) * (1 + .8 * bo);
     if (O.distort) fvRing(c, x, y, R, R * (.08 + .3 * F.g * F.g), s.t - age * .3, tilt);
     else if (dents.length) {                          // Mosquito-Dellen drücken in den Ring (wie beim Echo mit Delle)
       const gr = eIO(cl01((R - m0 * .05) / (m0 * .55)));
@@ -567,6 +570,11 @@ function ringTower(c, s, O) {
     c.stroke();
   }
   c.shadowBlur = 0; c.globalAlpha = 1;
+}
+// Farbe (#rrggbb oder rgb(…)) Richtung Weiß aufhellen, k = 0 … 1
+function toWhite(col, k) {
+  const m = /^#([0-9a-f]{6})$/i.exec(col), v = m ? [0, 8, 16].map(sh => parseInt(m[1], 16) >> (16 - sh) & 255) : (col.match(/\d+/g) || [255, 255, 255]).slice(0, 3).map(Number);
+  return `rgb(${v.map(x => Math.round(x + (255 - x) * k)).join(',')})`;
 }
 // Ringe einer Kugel-Liste mit Schweif (Building): dieselbe Idee zu früheren Zeitpunkten
 function buildingHist(s, n, dt) {
@@ -653,6 +661,38 @@ function scaleDraw(c, s, COLS, color, sway) {
     fallIn: (j, p) => ball(G.X(j) + (sway ? sway(p, G) : 0), -G.r + (G.Y(j) + G.r) * p * p, .4),
     fallOut: (j, p) => ball(G.X(j) + (sway ? sway(p, G) : 0), G.Y(j) + (out - G.Y(j)) * p * p, .4),
   });
+  c.globalAlpha = 1;
+}
+
+// 16 Kreise mit Nachbildern (22f / 22g): jeden halben Takt löst sich ein neuer Kreis vom letzten und gleitet mit 8 Nachbildern eine Stufe weiter.
+// Bis zur Hälfte wird der Abstand der Kreise größer, danach immer enger; ab der Hälfte werden die Linien dicker – innen am meisten, außen am wenigsten.
+// inward = false: aus der Mitte nach außen (22f) · inward = true: von außen herein zur Mitte (22g)
+function circleRings(c, s, inward) {
+  const RINGS = 16, HALF = 8, N = 8, T = s.bar / 2, step = T / N, D = T * .55;
+  const m0 = Math.min(s.w, s.h), cx = s.w / 2, cy = s.h / 2;
+  const SP_MAX = 1.4, SP_END = .4;
+  const sp = tq => tq < HALF * T ? 1 + (SP_MAX - 1) * tq / (HALF * T) : SP_MAX - (SP_MAX - SP_END) * eIO(cl01((tq - HALF * T) / ((RINGS - HALF) * T)));
+  // so groß wie möglich, aber kein Kreis verlässt je das Bild (bzw. erreicht beim Hereinkommen die Mitte)
+  // 22g: einmal angekommen bleibt jeder Kreis stehen – nur der Abstand zum vorigen hängt davon ab, wann er kam (bis zur Hälfte weiter, danach enger)
+  const Z = [0]; for (let k = 1; k < RINGS; k++) Z[k] = Z[k - 1] + sp(k * T);
+  let F = 0; if (inward) F = Z[RINGS - 1]; else for (let i = 0; i <= RINGS * 16; i++) { const tq = i * T / 16; F = Math.max(F, Math.min(RINGS - 1, Math.floor(tq / T)) * sp(tq)); }
+  const R_IN = m0 * .035, R_OUT = m0 * .47, dr = (R_OUT - R_IN) / F;
+  const [, q] = loop(s.t, RINGS * T), n = Math.min(RINGS - 1, Math.floor(q / T)), t0 = n * T;
+  const fade = 1 - cl01((q - (RINGS - .5) * T) / (T * .5));        // am Ende verblassen
+  const slot = (k, tq) => inward ? R_OUT - Z[k] * dr : R_IN + k * dr * sp(tq);
+  const start = tq => n ? slot(n - 1, tq) : inward ? Math.hypot(s.w, s.h) / 2 + m0 * .03 : 0;   // vom letzten Kreis; der erste kommt aus der Mitte (22f) bzw. von außerhalb des Bildes (22g)
+  const mv = tq => eOut(cl01((tq - t0) / D));
+  const moving = tq => { const a = start(tq); return a + (slot(n, tq) - a) * mv(tq); };
+  const thick = eIO(cl01((q - HALF * T) / ((RINGS - HALF) * T)));
+  const lw = k => m0 * (.005 + thick * .024 * Math.pow(inward ? cl01(k / (RINGS - 1)) : 1 - cl01(k / (RINGS - 1)), 1.4));   // in beiden Fällen innen am dicksten
+  c.strokeStyle = s.fg;
+  const ring = (r, a, k) => { if (r < .5 || a <= .01) return; c.globalAlpha = a * fade; c.lineWidth = Math.max(1, lw(k)); c.beginPath(); c.arc(cx, cy, r, 0, Math.PI * 2); c.stroke(); };
+  for (let k = 0; k < n; k++) ring(slot(k, q), 1, k);              // bisherige Kreise: keine Nachbilder
+  for (let j = N; j >= 1; j--) {                                    // Nachbilder nur vom wandernden Kreis, je ein 16tel früher
+    const tq = q - j * step; if (tq < t0) continue;
+    ring(moving(tq), .5 * (1 - j / (N + 1)), n - 1 + (n ? mv(tq) : 1));
+  }
+  ring(moving(q), 1, n - 1 + (n ? mv(q) : 1));
   c.globalAlpha = 1;
 }
 
@@ -1357,6 +1397,68 @@ const VARIATIONS = [
       c.drawImage(A, 0, 0, s.w, s.h);
     },
   },
+  {
+    spur: 'flute', idee: S22,
+    title: '16 Kreise aus der Mitte mit Nachbildern',
+    desc: 'Jeden halben Takt spannt sich aus der Mitte eine weiße Kreiskontur auf, gefolgt von 8 Nachbildern (im 16tel, wie bei Idee 1), die immer blasser werden. Kommt der nächste Kreis von innen, rücken alle bisherigen Kreise eine Stufe weiter nach außen. So entstehen nacheinander 16 Kreise (8 Takte). Dabei dehnt sich das ganze Bild langsam ein wenig aus; im letzten halben Takt verblasst alles, dann beginnt es von vorn.',
+    draw(c, s) {
+      const RINGS = 16, N = 8, T = s.bar / 2, step = T / N, D = T * .55;
+      const m0 = Math.min(s.w, s.h), cx = s.w / 2, cy = s.h / 2;
+      const R0 = m0 * .035, dr = (m0 * .46 - R0) / (RINGS - 1);
+      // Zustand zum Zeitpunkt t: Radien aller bisher erschienenen Kreise (der neueste innen, ältere je eine Stufe weiter außen)
+      const state = t => {
+        const [, q] = loop(t, RINGS * T), n = Math.min(RINGS - 1, Math.floor(q / T)), p = eOut(cl01((q - n * T) / D));
+        const grow = 1 + .14 * q / (RINGS * T);                        // alles dehnt sich langsam aus
+        const fade = 1 - cl01((q - (RINGS - .5) * T) / (T * .5));      // am Ende verblassen
+        const out = [];
+        for (let k = 0; k <= n; k++) out.push((k === n ? R0 * p : R0 + (n - 1 - k + p) * dr) * grow);
+        return { out, fade };
+      };
+      c.strokeStyle = s.fg; c.lineWidth = Math.max(1.5, m0 * .006);
+      for (let j = N; j >= 0; j--) {                                    // 8 Nachbilder (je ein 16tel früher) + das Bild jetzt
+        const { out, fade } = state(s.t - j * step);
+        c.globalAlpha = fade * (j ? .5 * (1 - j / (N + 1)) : 1);
+        for (const r of out) { if (r < .5) continue; c.beginPath(); c.arc(cx, cy, r, 0, Math.PI * 2); c.stroke(); }
+      }
+      c.globalAlpha = 1;
+    },
+  },
+  {
+    spur: 'flute', idee: S22,
+    title: '16 Kreise – nur der äußerste wandert',
+    desc: 'Ruhigere Fassung von 22d: Die Kreise, die schon da sind, bleiben still stehen. Jeden halben Takt löst sich ein neuer Kreis vom bisher äußersten (der erste aus der Mitte) und gleitet eine Stufe weiter nach außen – nur dieser eine zieht 8 Nachbilder (im 16tel) hinter sich her. Nach 16 Kreisen (8 Takten) verblasst alles und es beginnt von vorn. Das Ganze dehnt sich dabei ganz langsam ein wenig aus.',
+    draw(c, s) {
+      const RINGS = 16, N = 8, T = s.bar / 2, step = T / N, D = T * .55;
+      const m0 = Math.min(s.w, s.h), cx = s.w / 2, cy = s.h / 2;
+      const R0 = m0 * .035, dr = (m0 * .46 - R0) / (RINGS - 1);
+      const [, q] = loop(s.t, RINGS * T), n = Math.min(RINGS - 1, Math.floor(q / T)), t0 = n * T;
+      const grow = 1 + .14 * q / (RINGS * T);                          // alles dehnt sich langsam aus
+      const fade = 1 - cl01((q - (RINGS - .5) * T) / (T * .5));        // am Ende verblassen
+      const slot = k => R0 + k * dr;
+      const moving = tq => (n ? slot(n - 1) : 0) + (slot(n) - (n ? slot(n - 1) : 0)) * eOut(cl01((tq - t0) / D));
+      c.strokeStyle = s.fg; c.lineWidth = Math.max(1.5, m0 * .006);
+      const ring = (r, a) => { if (r * grow < .5 || a <= .01) return; c.globalAlpha = a * fade; c.beginPath(); c.arc(cx, cy, r * grow, 0, Math.PI * 2); c.stroke(); };
+      for (let k = 0; k < n; k++) ring(slot(k), 1);                    // stehende Kreise: keine Bewegung, keine Nachbilder
+      for (let j = N; j >= 1; j--) {                                   // Nachbilder nur vom wandernden Kreis, je ein 16tel früher
+        const tq = q - j * step; if (tq < t0) continue;
+        ring(moving(tq), .5 * (1 - j / (N + 1)));
+      }
+      ring(moving(q), 1);
+      c.globalAlpha = 1;
+    },
+  },
+  {
+    spur: 'flute', idee: S22,
+    title: '16 Kreise – erst weiter, dann enger',
+    desc: 'Wie 22e: Jeden halben Takt löst sich ein neuer Kreis vom äußersten und gleitet mit 8 Nachbildern eine Stufe weiter. Bis zur Hälfte (8 Kreise) wandern dabei alle Kreise langsam nach außen, die äußeren am meisten. Ab der Hälfte hört das auf und es kehrt sich um: Die äußeren Kreise rücken immer mehr Richtung Mitte, alles wird enger, während weiter neue Kreise dazukommen. Anfangs sind alle Linien dünn. Ab der Hälfte werden sie nach und nach dicker – innen am stärksten, nach außen immer weniger –, so wirkt die Mitte, als würde sie nach oben kommen. Die Kreise nutzen die Fläche, bleiben aber immer ganz im Bild. Nach 16 Kreisen verblasst alles und es beginnt von vorn.',
+    draw(c, s) { circleRings(c, s, false); },
+  },
+  {
+    spur: 'flute', idee: S22,
+    title: '16 Kreise – von außen herein',
+    desc: 'Umgekehrt zu 22f: Der erste Kreis kommt von außerhalb des Bildes herein, jeder weitere löst sich vom bisher innersten und gleitet mit 8 Nachbildern (im 16tel) eine Stufe weiter zur Mitte. Angekommene Kreise bleiben stehen. Bis zur Hälfte wird der Abstand zum jeweils nächsten Kreis größer, danach immer kleiner – zur Mitte hin wird es enger. Ab der Hälfte werden die Linien dicker – innen am meisten, nach außen immer weniger. Nach 16 Kreisen verblasst alles und es beginnt von vorn.',
+    draw(c, s) { circleRings(c, s, true); },
+  },
   /* ═══ Flute 9 „Linien ziehen sich auf“ ═══ */
   {
     spur: 'flute', idee: L9,
@@ -1793,6 +1895,19 @@ const VARIATIONS = [
     title: 'Ein Arm – Schwarz-Weiß, wird scharf',
     desc: 'Die Spirale nach außen mit einem Arm in Schwarz und Weiß: In der Mitte unscharfes Licht, nach außen werden die Kugeln immer schärfer, bis sie klar sind.',
     draw(c, s) { spaceBg(c, s, '#000000', '#000000'); sharpArms(c, s, () => '#ffffff', 1); },
+  },
+  {
+    spur: 'flute', idee: SPO,
+    title: 'Zwei Arme – Schwarz-Weiß',
+    desc: 'Wie 17c, aber nur mit zwei Spiralarmen, die sich genau gegenüberliegen (eine halbe Drehung versetzt). In Schwarz und Weiß wie das Original (passt sich Hell/Dunkel an).',
+    draw(c, s) { fourArms(c, s, s.t, s.fg, 2); },
+  },
+  /* ═══ Flute 24 „Wirbel aus Kreisen“ ═══ */
+  {
+    spur: 'flute', idee: 'Wirbel aus Kreisen',
+    title: 'Gefüllt, mit mehr Abstand',
+    desc: 'Wie das Original, aber die Kreise sind weiß gefüllt und kleiner, sodass zwischen ihnen mehr Luft bleibt und sie nicht mehr aneinanderhängen. Statt die Kontur zu zeichnen, wächst jeder Kreis im 16tel aus seinem Mittelpunkt heraus. Die 8 Spiralarme bleiben gleich.',
+    draw(c, s) { circleVortex(c, s, { fill: true, size: .1 }); },
   },
   /* ═══ Mosquito + Frog „Echo mit Mosquito-Delle“ ═══ */
   {

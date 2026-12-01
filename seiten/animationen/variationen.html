@@ -153,6 +153,7 @@ header.nav .nc { justify-self: center; display: flex; align-items: center; }
 </main>
 <audio id="audio" src="../../assets/song.m4a" preload="metadata"></audio>
 
+<script src="../../assets/einzelbild.js"></script>
 <script src="../../assets/analysis.js"></script>
 <script src="../../assets/data.js"></script>
 <script src="ideen.js"></script>
@@ -257,6 +258,7 @@ document.addEventListener('fullscreenchange', () => requestAnimationFrame(sizeAl
 const audio = $('audio');
 let free = { perf: performance.now(), t: 0 }, lastCt = -1, lastP = 0, sT = 0, sP = 0, sOk = false;
 function now() {
+  if (Einzelbild.on) return Einzelbild.t;
   if (!audio.paused) {
     const ct = audio.currentTime, p = performance.now();
     if (ct !== lastCt) { lastCt = ct; lastP = p; }
@@ -277,7 +279,7 @@ function frame() {
     s.w = b.w; s.h = b.h;
     c.save(); try { b.idea.draw(c, s); } catch (e) { console.error(e); } c.restore();
   }
-  const shown = audio.paused ? (audio.currentTime || 0) : t, pct = shown / DUR * 100;
+  const shown = Einzelbild.bild(t, audio.paused ? (audio.currentTime || 0) : t), pct = shown / DUR * 100;
   $('tCur').textContent = fmt(shown); $('pfill').style.width = pct + '%'; $('pknob').style.left = pct + '%';
   requestAnimationFrame(frame);
 }
@@ -302,6 +304,7 @@ window.addEventListener('keydown', ev => { if ((ev.code === 'Space' || ev.key ==
 const root = document.documentElement;
 $('theme').onclick = () => { const n = root.dataset.theme === 'dark' ? 'light' : 'dark'; root.dataset.theme = n; try { localStorage.setItem('av-theme', n); } catch (e) {} readColors(); };
 
+Einzelbild.start({ audio, dur: DUR, resync });
 setTrack(cur);
 requestAnimationFrame(frame);
 </script>

@@ -62,7 +62,7 @@ function buildEdit() {
     edHost = Editor.mount($('av-edit'), { ratio: 16 / 9 });
     Editor.onView = setWaveView; Editor.onWork = setWaveWork;
     Editor.dockTimeline($('tlDock'));
-    Editor.host = { time: () => audio.paused ? audio.currentTime : nowT(), seek: t => seek(t), playing: () => !audio.paused, toggle: togglePlay, pause: () => audio.pause(), ended: () => audio.ended, dur: DUR, offset: OFFSET, bar: BAR, beat: BEAT };
+    Editor.host = { time: () => Einzelbild.on ? Einzelbild.pos : audio.paused ? audio.currentTime : nowT(), seek: t => seek(t), playing: () => !audio.paused, toggle: togglePlay, pause: () => audio.pause(), ended: () => audio.ended, dur: DUR, offset: OFFSET, bar: BAR, beat: BEAT };
     edHost.assign.addEventListener('click', ev => {
       if (ev.target.closest('[data-a="assign"]')) { assignTo(UI.at + ':' + UI.ai); updateAssign(); renderChips(); }
       else if (ev.target.closest('[data-a="studio"]')) { setView('mix'); setWs('studio'); }
@@ -142,7 +142,7 @@ $('av-zu').addEventListener('change', ev => {
 
 /* ---------- Zeichnen (jedes Bild) ---------- */
 function animFrame() {
-  const t = labT(), tt = t - OFFSET, playing = !audio.paused, shown = playing ? t : (audio.currentTime || 0);
+  const t = labT(), tt = t - OFFSET, playing = !audio.paused, shown = Einzelbild.bild(t, playing ? t : (audio.currentTime || 0));
   window.IDEEN_GATE = false;
   if (UI.av === 'edit') { Editor.frame({ t: tt, fg: COL.fg, bg: COL.bg, col: TBY[UI.at].col }); return; }
   const tiles = (UI.av === 'all' || UI.zm === 'spur') ? allTiles : zuTiles;

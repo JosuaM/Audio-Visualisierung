@@ -178,6 +178,7 @@ header.nav .nc { justify-self: center; display: flex; align-items: center; }
 </main>
 <audio id="audio" src="../../assets/song.m4a" preload="metadata"></audio>
 
+<script src="../../assets/einzelbild.js"></script>
 <script src="../../assets/analysis.js"></script>
 <script src="../../assets/data.js"></script>
 <script>window.IDEEN_GATE = true;</script>
@@ -248,6 +249,7 @@ function readColors() { const cs = getComputedStyle(document.documentElement); C
 const audio = $('audio');
 let lastCt = -1, lastP = 0, sT = 0, sP = 0, sOk = false;
 function now() {
+  if (Einzelbild.on) return Einzelbild.t;
   if (audio.paused) { sOk = false; return audio.currentTime || 0; }
   const ct = audio.currentTime, p = performance.now();
   if (ct !== lastCt) { lastCt = ct; lastP = p; }
@@ -284,6 +286,7 @@ $('theme').onclick = () => { const r = document.documentElement, n = r.dataset.t
 /* ---------- Zeichnen ---------- */
 function frame() {
   const t = now(), tt = t - OFFSET;
+  Einzelbild.bild(t, t);
   const s0 = { t: tt, bar: BAR, beat: BEAT, phase: ((tt / BAR) % 1 + 1) % 1, fg: COL.fg, bg: COL.bg };
   for (const b of boxes) {
     const c = b.cv.getContext('2d'); c.setTransform(b.dpr, 0, 0, b.dpr, 0, 0); c.clearRect(0, 0, b.w, b.h);
@@ -298,6 +301,7 @@ function frame() {
   const pct = t / DUR * 100; $('pfill').style.width = pct + '%'; $('pknob').style.left = pct + '%';
   requestAnimationFrame(frame);
 }
+Einzelbild.start({ audio, dur: DUR });
 $('tDur').textContent = fmt(DUR); $('prog').setAttribute('aria-valuemax', DUR.toFixed(1));
 sizeAll(); readColors(); setPlayUi();
 requestAnimationFrame(frame);

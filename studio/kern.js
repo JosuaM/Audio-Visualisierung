@@ -202,6 +202,7 @@ const audio = $('audio');
 let free = { perf: performance.now(), t: 0 };
 let lastCt = -1, lastP = 0, sT = 0, sP = 0, sOk = false;
 function nowT() {                   // Songzeit in Sekunden, bei Pause je nach Einstellung stehend oder weiterlaufend
+  if (window.Einzelbild && Einzelbild.on) return Einzelbild.t;
   if (!audio.paused) {
     const ct = audio.currentTime, p = performance.now();
     if (ct !== lastCt) { lastCt = ct; lastP = p; }

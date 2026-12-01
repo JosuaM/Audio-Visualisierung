@@ -479,7 +479,7 @@ function showHelp() {
     <li><b>Bearbeiten</b> (rechts): Einstellungen der Auswahl – ohne dass die Vorschau verschwindet.</li>
     <li><b>Zeitleiste</b> (unten): wann welche Tonspur klingt, dazu Kurven für Lautstärke, Tonhöhe usw. Klick = springen.</li></ul>
     <h4>Parameter-Zuordnung</h4><p>Auslöser → Wirkung, z. B. <i>Lautstärke ab −9 dB → Farbe Orange</i> oder <i>Tonhöhe stufenlos → Position unten … oben</i>. In der Kurve im Inspektor kann man die Schwelle direkt anklicken. Gemessen wird der fertige Mix – einzelne Tonspuren liegen nicht getrennt vor.</p>
-    <h4>Tasten</h4><p><kbd>Leertaste</kbd> Play/Pause · <kbd>Pos1</kbd> zum Anfang · <kbd>F</kbd> Vollbild · <kbd>←</kbd> <kbd>→</kbd> ±1 s (mit <kbd>Shift</kbd> ±5 s) · <kbd>Strg/⌘ S</kbd> In Projektordner speichern</p>
+    <h4>Tasten</h4><p><kbd>Leertaste</kbd> Play/Pause · <kbd>P</kbd> Bild anhalten / weiter · <kbd>,</kbd> <kbd>.</kbd> ein Bild zurück / vor · <kbd>Pos1</kbd> zum Anfang · <kbd>F</kbd> Vollbild · <kbd>←</kbd> <kbd>→</kbd> ±1 s (mit <kbd>Shift</kbd> ±5 s) · <kbd>Strg/⌘ S</kbd> In Projektordner speichern</p>
     <p style="margin-top:12px"><button class="btn go" id="hx">Schließen</button></p></div>`;
   document.body.appendChild(d); d.onclick = ev => { if (ev.target === d || ev.target.id === 'hx') d.remove(); };
 }

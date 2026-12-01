@@ -182,8 +182,8 @@ header.nav .nc { justify-self: center; display: flex; align-items: center; }
 <script src="../../assets/analysis.js"></script>
 <script src="../../assets/data.js"></script>
 <script>window.IDEEN_GATE = true;</script>
-<script src="../animationen/ideen.js"></script>
-<script src="../animationen/variationen.js"></script>
+<script src="../animationen/ideen.js?v=2"></script>
+<script src="../animationen/variationen.js?v=2"></script>
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
@@ -297,7 +297,7 @@ const VIDEO_IDEAS = [
       parts: [
         { anim: 'flute:21', from: 0, to: mf },
         // die letzten 10 Sekunden: Kamera fährt von oben zur Seite – am Ende steht genau Variation 1d „Im Raum – Vulkan mit Dellen“
-        { anim: 'mosqfrog:0', from: mf, to: end, note: 'zum Schluss Kamerafahrt zur Seite → Variation 1d', draw: (c, s, t) => echoCam(c, s, (t - (end - CAM)) / CAM) },
+        { anim: 'mosqfrog:0', from: mf, to: end, note: 'zum Schluss Kamerafahrt zur Seite → Variation 1d', draw: (c, s, t) => typeof echoCam === 'function' ? echoCam(c, s, (t - (end - CAM)) / CAM) : animOf('mosqfrog:0').draw(c, s) },   // ohne variationen.js: einfach das Original
       ],
     };
   })(),

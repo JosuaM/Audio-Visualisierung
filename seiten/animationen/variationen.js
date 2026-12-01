@@ -200,6 +200,29 @@ function helix(c, s, y0, h, colA, colB) {
   const w = ideaOf(W12), ss = { ...s, h };
   c.save(); c.translate(0, y0); w.draw(c, { ...ss, fg: colA }); c.translate(0, h); c.scale(1, -1); w.draw(c, { ...ss, fg: colB }); c.restore();
 }
+/* ---------- Gestreckt mit Hüpfer (1i, 1j, 1k): side 0 = senkrecht, 1 = je Kugel abwechselnd rechts/links, 2 = je Runde abwechselnd ---------- */
+function hopFall(c, s, side) {
+  const N = 8, T = s.bar / 2, step = T / N, D = T * .3, t = s.t;
+  const r = Math.min(s.w, s.h) * .065, x0 = s.w / 2, mid = s.h * .5, top = -r, bot = s.h + r, H = s.h * .16;
+  const ball = (x, y, k, dx, dy) => ovalMove(c, x, y, r, 1 + .55 * k, dx, dy);
+  c.fillStyle = s.fg; c.globalAlpha = .4;
+  const m0 = Math.floor(t / T), m = m0 - (((m0 % 2) + 2) % 2);   // Gruppen starten in geraden Halbtakten
+  for (let g = m - 2; g <= m + 2; g += 2) {
+    for (let i = 0; i < N; i++) {
+      const dir = side === 2 ? ((((g / 2) % 2) + 2) % 2 ? 1 : -1) : (i % 2 ? -1 : 1);   // 2 = ganze Runde gleich, abwechselnd links/rechts
+      const arr = g * T + i * step, X = (side ? 1 : 0) * dir * s.w * .22, x1 = x0 + X;   // Landepunkt
+      if (t >= arr - D && t < arr) {                // reinfallen
+        const u = ((t - arr + D) / D) ** 2; ball(x0, top + (mid - top) * u, Math.sin(Math.PI * u), 0, 1);
+      } else if (t >= arr && t < arr + T) {         // Hüpfer: einen halben Takt, Bogen zur Seite (oder senkrecht)
+        const v = (t - arr) / T, h = 4 * v * (1 - v), vy = -H * 4 * (1 - 2 * v), vx = X || 1e-9;
+        ball(x0 + X * v, mid - H * h, Math.sin(Math.PI * h) * .6, X ? vx : 0, X ? vy : (v < .5 ? -1 : 1));
+      } else if (t >= arr + T && t < arr + T + D) { // rausfallen wie vorher
+        const u = ((t - arr - T) / D) ** 2; ball(x1, mid + (bot - mid) * u, Math.sin(Math.PI * u), 0, 1);
+      }
+    }
+  }
+  c.globalAlpha = 1;
+}
 /* ---------- Bewegung als Oval: je schneller, desto länger in Flugrichtung (Fläche bleibt gleich) ---------- */
 function ovalMove(c, x, y, r, st, dx, dy) {
   c.beginPath(); c.ellipse(x, y, r * st, r / Math.sqrt(st), Math.atan2(dy, dx), 0, Math.PI * 2); c.fill();
@@ -763,16 +786,37 @@ const VARIATIONS = [
   {
     spur: 'flute', idee: F1,
     title: 'Gestreckt in Bewegung',
-    desc: 'Die Kugeln werden beim Fliegen zu Ovalen, je schneller, desto länger gezogen. Oben starten sie rund, werden beim Fallen zur Mitte immer länger, und dort ist die Kugel wieder rund. Beim Rausfallen beginnen sie langsam, also rund, und strecken sich mit zunehmender Geschwindigkeit. So wirkt es, als würden sie richtig schnell fliegen.',
+    desc: 'Die Kugeln verformen sich beim Fliegen weich zum Oval und wieder zurück: Sie starten rund, ziehen sich auf halber Strecke langsam in die Länge (die Fläche bleibt gleich) und kommen wieder als runde Kugel an. Ohne Sprünge beim Start oder beim Ankommen.',
     draw(c, s) {
       const F = fallState(s); c.fillStyle = s.fg;
       for (const b of F.out) {
         c.globalAlpha = b.a;
         if (b.mid) { dot(c, F.x, b.y, F.r); continue; }
-        ovalMove(c, F.x, b.y, F.r, 1 + 1.3 * b.p, 0, 1);   // Geschwindigkeit wächst mit p (Fall mit p²)
+        // rund → Oval → rund nach dem Weg (nicht nach der Zeit): u = zurückgelegte Strecke 0..1,
+        // am stärksten genau in der Mitte zwischen Start und Ziel, zu beiden Enden gleichmäßig weniger
+        const u = b.p * b.p, k = Math.sin(Math.PI * u);
+        ovalMove(c, F.x, b.y, F.r, 1 + .55 * k, 0, 1);
       }
       c.globalAlpha = 1;
     },
+  },
+  {
+    spur: 'flute', idee: F1,
+    title: 'Gestreckt mit Hüpfer',
+    desc: 'Wie „Gestreckt in Bewegung“, aber jede Kugel springt beim Ankommen in der Mitte noch einmal etwas hoch und fällt einen halben Takt lang zurück in die Mitte. Danach fällt sie wie vorher unten raus. Auch beim Hüpfen ist sie am höchsten Punkt und in der Mitte rund und dazwischen leicht oval.',
+    draw(c, s) { hopFall(c, s, 0); },
+  },
+  {
+    spur: 'flute', idee: F1,
+    title: 'Hüpfer nach rechts und links',
+    desc: 'Wie „Gestreckt mit Hüpfer“, aber die Kugeln springen aus der Mitte abwechselnd im Bogen nach rechts und nach links. Der Sprung dauert einen halben Takt, danach fällt die Kugel von dort, wo sie gelandet ist, unten raus. Rund am Start, am höchsten Punkt und bei der Landung, dazwischen leicht oval in Flugrichtung.',
+    draw(c, s) { hopFall(c, s, 1); },
+  },
+  {
+    spur: 'flute', idee: F1,
+    title: 'Hüpfer – rundenweise links und rechts',
+    desc: 'Wie „Hüpfer nach rechts und links“, aber alle Kugeln einer Runde springen in dieselbe Richtung: in einer Runde alle im Bogen nach links, in der nächsten alle nach rechts. Danach fallen sie von dort, wo sie gelandet sind, unten raus.',
+    draw(c, s) { hopFall(c, s, 2); },
   },
   /* ═══ Flute „Tonleiter“ ═══ */
   {

@@ -293,18 +293,25 @@ const MOSQ = (() => {
 })();
 // Mosquito-Dellen für „Mosquito + Frog“: bei jedem Mosquito-Ton drücken drei unsichtbare Dellen von außen in die Kreise –
 // so tief, wie der Ton gerade hoch ist (anfangs stark, zum Tonende schwächer). Solange ein Ton klingt, wandern sie im Kreis weiter,
-// zwischen den Tönen bleiben sie stehen. Außerhalb der Mosquito-Spur läuft der Mosquito-Teil in der Vorschau als Schleife.
+// zwischen den Tönen bleiben sie stehen. Timing wie bei den Mosquito-Ideen (MOSQ_NOTES), im Takt mit dem Frog-Ablauf.
 function mosqDents(s) {
   if (!MOSQ.notes.length) return null;
   const m0 = Math.min(s.w, s.h), W = Math.PI / 3 / s.beat;                // 60° pro Schlag, solange ein Ton klingt
-  let t = s.t + OFFSET;                                                     // Song-Zeit wie in data.js
-  if (t < MOSQ.a || t >= MOSQ.z) { if (window.IDEEN_GATE) return null; const L = MOSQ.z - MOSQ.a; t = MOSQ.a + (((t - MOSQ.a) % L) + L) % L; }
-  let v = 0, run = 0;
-  for (const n of MOSQ.notes) {
-    if (t < n.t0) { run = n.cum; break; }
-    const x = t - n.t0;
-    if (x < n.len) { const i = x / .02, i0 = Math.floor(i), f = i - i0; v = n.env[i0] + ((n.env[i0 + 1] ?? 0) - n.env[i0]) * f; run = n.cum + x; break; }
-    run = n.cum + n.len;
+  // Zeitpunkte wie bei den Mosquito-Ideen (MOSQ_NOTES, nach Gehör gesetzt, alle 16 Schläge ab Takt 9 von vorn) –
+  // die Form der Hüllkurve je Ton (wie tief die Delle ist) kommt weiter aus den gezeichneten Tönen in data.js, auf die Tonlänge gestreckt
+  const B = s.beat, NN = MOSQ_NOTES.length, [k, q] = loop(s.t, 16 * B, s.bar * 8), qb = q / B, t = s.t + OFFSET;
+  if (window.IDEEN_GATE && (k < 0 || t >= MOSQ.z)) return null;          // nur solange der Mosquito im Song spielt
+  const SUM = MOSQ_NOTES.reduce((a, n) => a + n[1], 0) * B;               // klingende Zeit pro Durchlauf
+  let v = 0, run = k * SUM;
+  for (let i = 0; i < NN; i++) {
+    const [a, l] = MOSQ_NOTES[i];
+    if (qb < a) break;
+    const x = Math.min(qb - a, l) * B;
+    run += x;
+    if (qb < a + l) {
+      const n = MOSQ.notes[i % MOSQ.notes.length], u = x / (l * B) * n.len / .02, i0 = Math.min(n.env.length - 1, Math.floor(u)), f = u - i0;
+      v = n.env[i0] + ((n.env[i0 + 1] ?? 0) - n.env[i0]) * f;
+    }
   }
   const phi = -Math.PI / 2 + run * W, A = m0 * .3 * Math.pow(v, 1.15);
   const wob = Math.sin(s.t * 2.3) * .18;                                    // leichtes Atmen – wirkt organischer
@@ -1151,7 +1158,7 @@ const IDEAS = {
   mosqfrog: [
     {
       title: 'Echo mit Mosquito-Delle',
-      text: 'Das Frog-Echo (alle halbe Schläge ein neuer Kreis aus der Mitte, im Frog-Ablauf 6 · 2 · 4 · 4 Schläge). Bei jedem Mosquito-Ton drücken drei unsichtbare Dellen von außen in die Kreise, wellig rundherum verteilt. Wie tief, folgt der Tonhöhe des Mosquito-Tons: am Anfang stark, zum Ende des Tons immer schwächer. Solange der Ton klingt, wandern die Dellen im Kreis weiter (60° pro Schlag), zwischen den Tönen bleiben sie stehen. Die Dellen hängen am Ort, nicht an den einzelnen Kreisen – beginnt das Echo neu, bleiben sie, wo sie sind.',
+      text: 'Das Frog-Echo (alle halbe Schläge ein neuer Kreis aus der Mitte, im Frog-Ablauf 6 · 2 · 4 · 4 Schläge). Bei jedem Mosquito-Ton drücken drei unsichtbare Dellen von außen in die Kreise, wellig rundherum verteilt. Wie tief, folgt der Tonhöhe des Mosquito-Tons: am Anfang stark, zum Ende des Tons immer schwächer. Solange der Ton klingt, wandern die Dellen im Kreis weiter (60° pro Schlag), zwischen den Tönen bleiben sie stehen. Die Dellen hängen am Ort, nicht an den einzelnen Kreisen – beginnt das Echo neu, bleiben sie, wo sie sind. Die Mosquito-Töne kommen wie bei den Mosquito-Ideen: 3 · Pause 3 · 2 + 2 · Pause 2 · 3 · Pause 1 Schläge.',
       tag: 'Frog-Echo · Mosquito-Delle',
       draw(c, s) { echoRings(c, s, mosqDents(s)); },
     },

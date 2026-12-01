@@ -107,6 +107,12 @@ header.nav .nc { justify-self: center; display: flex; align-items: center; }
 .cap summary:hover { color: var(--ink); }
 .cap summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
 .cap details p { margin: 4px 0 0; }
+/* Like-Button (im Browser gespeichert; beim Original derselbe wie auf der Seite Animationsideen) */
+.cap h3 .like { margin-left: auto; flex: none; width: 22px; height: 22px; padding: 0; border: 0; background: transparent; color: var(--muted); cursor: pointer; display: grid; place-items: center; border-radius: 50%; }
+.cap h3 .like svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; transition: transform .15s; }
+.cap h3 .like:hover, .cap h3 .like:focus-visible { color: var(--accent); outline: none; }
+.cap h3 .like[aria-pressed="true"] { color: var(--accent); } .cap h3 .like[aria-pressed="true"] svg { fill: currentColor; }
+.cap h3 .like:active svg { transform: scale(.85); }
 /* Variationen zugeklappt: ein Fenster so groß wie das Original mit der Anzahl, Klick klappt die Reihe auf */
 .opener { display: grid; place-items: center; align-content: center; gap: 4px; width: min(100%, var(--bw)); aspect-ratio: 4 / 3; border: 1px solid var(--line-2); border-radius: 12px; background: var(--panel); color: var(--muted); cursor: pointer; font: inherit; }
 .opener b { font-size: 38px; line-height: 1; font-weight: 700; color: var(--ink); letter-spacing: -.02em; }
@@ -179,7 +185,20 @@ function setTrack(k) {
 
 /* ---------- Zeilen ---------- */
 let boxes = [];
-const boxHtml = (it, n, cls, tc) => `<article class="box ${cls}" style="--tc:${tc}"><div class="stage" title="Klicken für Vollbild"><canvas></canvas></div><div class="cap"><h3><span class="n">${n}</span>${esc(it.title)}</h3>${(it.desc || it.text) ? `<details><summary>Beschreibung</summary><p>${esc(it.desc || it.text)}</p></details>` : ''}</div></article>`;
+/* Likes: Originale teilen sich die Likes mit der Seite Animationsideen, Variationen haben eigene (über Spur + Idee + Titel) */
+const LK = { o: 'av-anim-likes', v: 'av-var-likes' }, LIKES = {};
+for (const k in LK) { try { LIKES[k] = JSON.parse(localStorage.getItem(LK[k]) || '{}') || {}; } catch (e) { LIKES[k] = {}; } }
+const HEART = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.2-9.4C1.7 7.9 3.8 4.5 7.2 4.5c2 0 3.6 1.1 4.8 2.8 1.2-1.7 2.8-2.8 4.8-2.8 3.4 0 5.5 3.4 4.4 6.6-1.7 4.8-9.2 9.4-9.2 9.4z"/></svg>';
+const likeOf = (it, cls) => cls === 'o' ? ['o', cur + ':' + it.title] : ['v', cur + ':' + it.idee + ':' + it.title];
+function likeBtn(it, cls) { const [st, id] = likeOf(it, cls), on = !!LIKES[st][id]; return `<button class="like" data-st="${st}" data-id="${esc(id)}" aria-pressed="${on}" aria-label="${on ? 'Gefällt mir entfernen' : 'Gefällt mir'}" title="${on ? 'Gefällt dir' : 'Gefällt mir'}">${HEART}</button>`; }
+$('rows').addEventListener('click', ev => {
+  const b = ev.target.closest('.like'); if (!b) return;
+  const st = b.dataset.st, id = b.dataset.id, on = !LIKES[st][id];
+  if (on) LIKES[st][id] = Date.now(); else delete LIKES[st][id];
+  try { localStorage.setItem(LK[st], JSON.stringify(LIKES[st])); } catch (e) {}
+  b.setAttribute('aria-pressed', String(on)); b.setAttribute('aria-label', on ? 'Gefällt mir entfernen' : 'Gefällt mir'); b.title = on ? 'Gefällt dir' : 'Gefällt mir';
+});
+const boxHtml = (it, n, cls, tc) => `<article class="box ${cls}" style="--tc:${tc}"><div class="stage" title="Klicken für Vollbild"><canvas></canvas></div><div class="cap"><h3><span class="n">${n}</span>${esc(it.title)}${likeBtn(it, cls)}</h3>${(it.desc || it.text) ? `<details><summary>Beschreibung</summary><p>${esc(it.desc || it.text)}</p></details>` : ''}</div></article>`;
 // aufgeklappte Reihen (im Browser gemerkt) – zugeklappt laufen die Variationen nicht, das hält die Seite flüssig
 let OPEN = new Set(); try { OPEN = new Set(JSON.parse(localStorage.getItem('av-var-open') || '[]')); } catch (e) {}
 const saveOpen = () => { try { localStorage.setItem('av-var-open', JSON.stringify([...OPEN])); } catch (e) {} };

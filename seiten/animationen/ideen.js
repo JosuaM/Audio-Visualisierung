@@ -223,6 +223,71 @@ function strokeRings(c, s, stagger) {
   }
   c.globalAlpha = 1;
 }
+// Pfad eines Kreises, den die Dellen (siehe echoRings) zur Mitte eindrücken – ohne Dellen ein normaler Kreis.
+// arcs (optional) = nur diese Bögen zeichnen, dazwischen sind Lücken: [[Anfangswinkel, Endwinkel, Verschiebung des Radius], …]
+function dentCircle(c, cx, cy, r, m0, dents, arcs) {
+  const SEG = 240, R0 = m0 * .05, RG = m0 * .55, TAU = Math.PI * 2;
+  c.beginPath();
+  for (const [a0, a1, dr = 0] of arcs || [[0, TAU]]) {
+    if (!dents.length) { c.moveTo(cx + Math.cos(a0) * (r + dr), cy + Math.sin(a0) * (r + dr)); c.arc(cx, cy, r + dr, a0, a1); continue; }
+    const gr = eIO(cl01((r - R0) / RG)), n = Math.max(2, Math.ceil((a1 - a0) / TAU * SEG));
+    for (let j = 0; j <= n; j++) {
+      const th = a0 + (a1 - a0) * j / n;
+      let D = 0;
+      for (const dn of dents) {
+        const d = Math.abs(((th - dn.phi) % TAU + TAU * 1.5) % TAU - Math.PI);   // Winkelabstand zur Delle
+        D += dn.A * Math.exp(-(d / dn.sig) * (d / dn.sig));
+      }
+      const rr = r + dr - D * gr;
+      const x = cx + Math.cos(th) * rr, y = cy + Math.sin(th) * rr;
+      j ? c.lineTo(x, y) : c.moveTo(x, y);
+    }
+  }
+}
+// Building: Lücken in den Echo-Kreisen. Ein Durchlauf (4 Schläge): Lücke für Lücke bricht auf (je Achtel ruckartig), die Stücke zittern kurz
+// und alle Lücken schließen sich rückwärts wieder – am Ende sind es wieder ganze Kreise. Die Stücke drehen und verschieben sich nicht, sie
+// bleiben auf ihrem Kreis. n = Durchlauf 0 … 5 (jedes Mal mehr Lücken), b = Schlag 0 … 4. Ergebnis: Kreis-Nummer → Bögen (für dentCircle)
+function ringGaps(s, n, b) {
+  const G = 2 + n, TAU = Math.PI * 2, step = TAU / G, m0 = Math.min(s.w, s.h);
+  const shake = seg(b, 2.5, 2.7) * (1 - seg(b, 3.3, 3.45));        // Zittern, bevor sie zusammenkommen
+  return id => {
+    const gaps = [];
+    for (let j = 0; j < G; j++) {
+      const R = k => rnd(id * 8 + n, j, k), born = .25 + j / G * 2, back = 3.35 + (1 - (j + 1) / G) * .4;
+      const open = eOut(seg(b, born, born + .12)) * (1 - eIO(seg(b, back, back + .22)));   // zuletzt geöffnet = zuerst geschlossen
+      const mid = j * step + R(41) * step * .4 + rnd(id, n, 42) * TAU + shake * .035 * Math.sin(s.t * 67 + id * 3 + j * 5);
+      const half = open * step * (.1 + .14 * R(43)) * (1 + shake * .2 * Math.sin(s.t * 53 + id + j * 2));
+      gaps.push([mid, half]);
+    }
+    if (gaps.every(g => g[1] < 1e-3)) return null;                  // alles zu → ganzer Kreis ohne Nahtstellen
+    gaps.sort((a, z) => a[0] - z[0]);
+    return gaps.map(([mid, half], j) => {
+      const [m2, h2] = gaps[(j + 1) % G], to = m2 - h2 + (j === G - 1 ? TAU : 0);
+      return [mid + half - .002, to + .002, shake * m0 * .006 * Math.sin(s.t * 79 + id * 5 + j * 4)];
+    });
+  };
+}
+const DOTR = { N: 8, RINGS: 16, R0: .09, R1: .475 };               // R0 / R1 = Radius des innersten / äußersten Rings (Anteil der kürzeren Bildseite)
+const FAT = { R: .42, W: .11 };      // Radius und Dicke des fetten Kreises in der Videoidee (Anteile der kürzeren Bildseite)
+function dotRings(c, s) {
+  const { N, RINGS } = DOTR, T = s.bar / 2, step = T / N;
+  const m0 = Math.min(s.w, s.h), cx = s.w / 2, cy = s.h / 2, size = Math.max(1.5, m0 * .0095);
+  if (s.t < 0) return;
+  const [, q] = loop(s.t, RINGS * T);
+  c.fillStyle = s.fg;
+  for (let k = 0; k < RINGS; k++) {
+    const R = m0 * (DOTR.R0 + (DOTR.R1 - DOTR.R0) * k / (RINGS - 1)), off = VDC(k);
+    for (let i = 0; i < N; i++) {
+      const tA = (k * N + i) * step;                                 // Punkt i von Ring k erscheint genau auf seiner 16tel
+      if (q < tA) continue;
+      const ang = -Math.PI / 2 + (i + off) * Math.PI * 2 / N, rr = size * eBack(seg(q, tA, tA + step * .8));   // springt auf
+      if (rr > .2) { c.beginPath(); c.arc(cx + Math.cos(ang) * R, cy + Math.sin(ang) * R, rr, 0, Math.PI * 2); c.fill(); }
+    }
+  }
+}
+// Radius und Strichdicke eines Echo-Kreises: a = Alter (0 neu/innen … 1 alt/außen), g = Wachstum im Frog-Ablauf
+const echoR = (m0, Rmax, a) => m0 * .02 + Rmax * Math.pow(a, .75);
+const echoW = (m0, g, a) => Math.max(.8, m0 * (.012 + .065 * Math.min(1, g)) * (1 - .85 * Math.min(1, a)));   // innen dick, nach außen dünn
 // Frog „Echo“: aus der Mitte alle halbe Schläge ein neuer Kreis (nur Kontur), im Frog-Ablauf wachsend.
 // push (optional) = unsichtbare Dellen, die die Kreise weich eindrücken: [{ phi: Richtung, A: Tiefe in px, sig: Breite (Winkel) }, …]
 function echoRings(c, s, push) {
@@ -233,36 +298,22 @@ function echoRings(c, s, push) {
   // Eingedrückter Kreis: an jeder Delle wird der Kreis zur Mitte geschoben (Glockenkurve zu den Seiten). Die Verschiebung hängt nur vom Ort ab,
   // nicht vom einzelnen Kreis – so bleibt die Delle an derselben Stelle stehen, auch wenn das Echo neu beginnt. Innen (um die Mitte) wird weich
   // weniger gedrückt, damit sich die Kreise nie überkreuzen.
-  const SEG = 240, R0 = m0 * .05, RG = m0 * .55;
   const dents = (push || []).filter(d => d.A > .3);
-  const ring = r => {
-    c.beginPath();
-    if (!dents.length) { c.arc(cx, cy, r, 0, Math.PI * 2); return; }
-    const gr = eIO(cl01((r - R0) / RG));
-    for (let j = 0; j <= SEG; j++) {
-      const th = j / SEG * Math.PI * 2;
-      let D = 0;
-      for (const dn of dents) {
-        const d = Math.abs(((th - dn.phi) % (Math.PI * 2) + Math.PI * 3) % (Math.PI * 2) - Math.PI);   // Winkelabstand zur Delle
-        D += dn.A * Math.exp(-(d / dn.sig) * (d / dn.sig));
-      }
-      const rr = r - D * gr;
-      const x = cx + Math.cos(th) * rr, y = cy + Math.sin(th) * rr;
-      j ? c.lineTo(x, y) : c.moveTo(x, y);
-    }
-  };
+  const ring = (r, n) => dentCircle(c, cx, cy, r, m0, dents, s.cut ? s.cut(n) : null);
   c.strokeStyle = s.fg;
   const n0 = Math.floor(s.t / step);
   for (let n = n0; n > n0 - 40; n--) {
     const age = s.t - n * step, a = age / L;
-    if (age < 0) continue;
+    if (age < 0 || n === s.hide) continue;                        // s.hide: diesen Kreis zeichnet gerade jemand anderes (Übergang im Video)
     const vN = cl01((Amax - age) / soft), vO = rst ? cl01((L - age) / soft) * (1 - eIO(F.rs)) : 0, vis = Math.max(vN, vO);   // ältere Kreise blenden weich aus
     if (vis <= 0) break;
     const gW = vN >= vO ? gN : 1;
-    const r = m0 * .02 + Rmax * Math.pow(a, .75);
-    c.globalAlpha = vis * seg(age, 0, B * .12) * (1 - .6 * Math.min(1, a));
-    c.lineWidth = Math.max(.8, m0 * (.012 + .065 * Math.min(1, gW)) * (1 - .85 * Math.min(1, a)));   // innen dick, nach außen dünn
-    ring(r); c.stroke();
+    const r = echoR(m0, Rmax, a);
+    const al = vis * seg(age, 0, B * .12) * (1 - .6 * Math.min(1, a)), sw = s.swell || 0;   // s.swell 0 … 1: Kreise werden so dick, dass sie zur Fläche zusammenwachsen
+    c.globalAlpha = al + (1 - al) * sw;
+    const toInner = age < step ? r * 2 : r - echoR(m0, Rmax, (age - step) / L);
+    c.lineWidth = echoW(m0, gW, a) + sw * toInner * 1.3;
+    ring(r, n); c.stroke();
   }
   c.globalAlpha = 1;
 }
@@ -926,6 +977,12 @@ const IDEAS = {
       tag: '8 Striche / ½ Takt · versetzt',
       draw(c, s) { strokeRings(c, s, true); },
     },
+    {
+      title: 'Punktringe',
+      text: 'Pro halben Takt erscheinen 8 Punkte nacheinander (im 16tel) im Uhrzeigersinn auf einem Kreis um die Mitte. Der nächste Ring liegt ein Stück weiter außen und in den Lücken der bisherigen – anfangs sieht man nur verstreute Punkte, die Kreisanordnung steckt darin. Nach 16 Ringen (8 Takten) sind es ganz viele Punkte, dann beginnt es von vorn.',
+      tag: '8 Punkte / ½ Takt · 16 Ringe',
+      draw(c, s) { dotRings(c, s); },
+    },
   ],
   trumpet: [
     {
@@ -1414,6 +1471,17 @@ const IDEAS = {
           c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill();
         }
         c.globalAlpha = 1;
+      },
+    },
+    {
+      title: 'Echo-Kreise mit Lücken',
+      text: 'Die Kreise aus dem Frog-Echo (mit Mosquito-Dellen) brechen auf: Lücke für Lücke, immer auf den Achteln. Die Stücke bleiben auf ihrem Kreis, zittern kurz und die Lücken schließen sich rückwärts wieder. Jeder Takt ist ein Durchlauf, jedes Mal mit mehr Lücken – 6 Takte lang.',
+      tag: 'Lücken · zittern · zusammen · 6 Takte',
+      draw(c, s) {
+        const [k, p] = loop(s.t, s.bar * 6, s.bar * 18 + s.beat);   // beginnt mit dem Building-Einsatz (Takt 19.2)
+        if (k < 0 && window.IDEEN_GATE) return;
+        const n = Math.min(5, Math.floor(p / s.bar));
+        echoRings(c, { ...s, cut: ringGaps(s, n, (p - n * s.bar) / s.beat) }, mosqDents(s));
       },
     },
   ],

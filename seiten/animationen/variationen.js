@@ -454,14 +454,14 @@ function echoSpace(c, s, height, idea = ideaIn('frog', FE)) {
 // Kamerafahrt für die Videoidee „Strichringe → Echo mit Mosquito-Dellen“: k = 0 → Blick von oben (genau das Original „Echo mit Mosquito-Delle“),
 // k = 1 → Blick von der Seite, genau wie Variation 1d „Im Raum – Vulkan mit Dellen“. Dazwischen kippt die Kamera weich, der Berg wächst, Farben und Schein blenden über.
 const MF_VOLCANO = (a, g, m0) => m0 * .42 * eOut(g) * (1 - Math.min(1, a)) ** 1.6;
-function echoCam(c, s, k) {
+function echoCam(c, s, k, flat = 0) {          // flat 0 … 1: der Berg sinkt zur flachen Scheibe zusammen
   const e = eIO(cl01(k)), idea = ideaIn('mosqfrog', MF);
   if (e <= 0) { idea.draw(c, s); return; }
   c.save(); c.globalAlpha = e; spaceBg(c, s, '#05060a', '#0b0d14'); c.restore();
   const base = c.getTransform(), cx = s.w / 2, cy = s.h / 2, m0 = Math.min(s.w, s.h), step = s.beat / 2, F = frogSeq(s);
   const tilt1 = .36 + .1 * Math.sin(s.t / (s.bar * 8) * Math.PI * 2), tilt = 1 + (tilt1 - 1) * e, sx = 1 + .12 * e, oy = m0 * .14 * e;
   const t0 = s.t - Math.floor(s.t / step) * step;
-  const W = wrapCtx(c, { begin: n => { const a = (t0 + n * step) / F.L; c.setTransform(base); c.translate(cx, cy + oy); c.scale(sx, tilt); c.translate(-cx, -cy - MF_VOLCANO(a, F.g, m0) * e / tilt); } });
+  const W = wrapCtx(c, { begin: n => { const a = (t0 + n * step) / F.L; c.setTransform(base); c.translate(cx, cy + oy); c.scale(sx, tilt); c.translate(-cx, -cy - MF_VOLCANO(a, F.g, m0) * e * (1 - flat) / tilt); } });
   const fg = /^#[0-9a-f]{6}$/i.test(s.fg) ? mixHex(s.fg, '#ffe2b0', e) : (e < .5 ? s.fg : '#ffe2b0');
   c.shadowColor = '#ffcf8a'; c.shadowBlur = m0 * .02 * e;
   idea.draw(W, { ...s, fg });

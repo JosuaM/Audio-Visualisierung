@@ -211,6 +211,81 @@ const nameOf = id => { const k = String(id).split(':')[0], cb = (typeof COMBOS !
    Hilfen: barAt(9) = Beginn von Takt 9 · entry('building') = erster Einsatz
    einer Spur · nextEntry(t, [Spuren]) = nächste neue Spur nach t.
    ═════════════════════════════════════════════════════════════════════════ */
+// Anfang: Striche in der Anordnung der Punktringe (Idee 23) – pro halben Takt 8 Striche im 16tel auf einem Ring, 16 Ringe nach außen, sie bleiben
+// stehen. Im letzten Takt vor `end` biegt sich jeder Strich zum Bogen auf seinem Ring, dann ziehen die Ringe zu einem fetten Kreis zusammen.
+function arcStrokes(c, s, end) {
+  const N = 8, RINGS = DOTR.RINGS, step = s.bar / 2 / N, m0 = Math.min(s.w, s.h), cx = s.w / 2, cy = s.h / 2;
+  const L = m0 * .045, lw = Math.max(1.5, m0 * .009), q = s.t;
+  if (q < 0) return;
+  const merge = eIn(seg(q, end - s.bar * .5, end)), w = lw + (m0 * FAT.W - lw) * merge;
+  c.strokeStyle = s.fg; c.lineWidth = w; c.lineCap = 'round'; c.lineJoin = 'round';
+  for (let k = 0; k < RINGS; k++) {
+    const R0 = m0 * (DOTR.R0 + (DOTR.R1 - DOTR.R0) * k / (RINGS - 1)), R = R0 + (m0 * FAT.R - R0) * merge, t0 = end - s.bar + k / (RINGS - 1) * s.bar * .2;
+    for (let i = 0; i < N; i++) {
+      const tA = (k * N + i) * step; if (q < tA) continue;
+      const ang = -Math.PI / 2 + (i + VDC(k)) * Math.PI * 2 / N, dx = Math.cos(ang), dy = Math.sin(ang);
+      const grow = eOut(seg(q, tA, tA + step * .45)), u = eIO(seg(q, Math.max(t0, tA), Math.max(end - s.bar * .3, tA + step)));   // u: 0 = Strich zur Mitte … 1 = Bogen
+      const half = Math.PI / N * 1.02;
+      c.beginPath();
+      for (let p = 0; p <= 12; p++) {
+        const v = p / 12, d = R + L / 2 - L * grow * (1 - v), b = ang + half * (2 * v - 1);   // Strich wächst von außen zur Mitte
+        const x = cx + dx * d * (1 - u) + Math.cos(b) * R * u, y = cy + dy * d * (1 - u) + Math.sin(b) * R * u;
+        p ? c.lineTo(x, y) : c.moveTo(x, y);
+      }
+      c.stroke();
+    }
+  }
+}
+// dazu Nachbilder wie bei Variation 22c: dasselbe etwas früher, jedes ein Stück größer und blasser – sie verblassen, während alles verschmilzt
+function ghostStrokes(c, s, end) {
+  const n = 7, dt = s.bar / 2 / 8 * .6, [A, a] = layer('acc', s), m = eIO(seg(s.t, end - s.bar, end));
+  for (let j = n - 1; j >= 0; j--) {
+    if (j && m >= 1) continue;
+    const [L, x] = layer('tmp', s), k = 1 + j * .045 * (1 - m);
+    arcStrokes(x, { ...s, t: s.t - j * dt }, end);
+    a.save(); a.globalAlpha = j ? .4 * (1 - j / n) * (1 - m) : 1; a.translate(s.w / 2, s.h / 2); a.scale(k, k); a.drawImage(L, -s.w / 2, -s.h / 2, s.w, s.h); a.restore();
+  }
+  c.drawImage(A, 0, 0, s.w, s.h);
+}
+// Building-Teil: In die bestehenden 3D-Kreise des Echos brechen Takt für Takt Lücken (sechs Durchläufe, der letzte etwas kürzer). Einen Schlag
+// vor den Drums wachsen die Kreise zu einer Fläche zusammen, die als großer Kreis über den ganzen Bildschirm hinauswächst und von der Mitte
+// her nach außen wegzieht. from = Building-Einsatz, drums = Einsatz der Drums, t = Songzeit
+function buildRings(c, s, t, from, drums) {
+  const B = s.beat, close = drums - B;                               // bis hier sind alle Lücken wieder zu
+  if (t < drums) {
+    const p = Math.max(0, t - from), n = Math.min(5, Math.floor(p / (4 * B))), last = from + 20 * B;
+    const b = n < 5 ? p / B - 4 * n : Math.min(4, (t - last) / (close - last) * 4), swell = eIO(seg(t, close, drums));
+    echoCam(c, { ...s, cut: ringGaps(s, n, b), swell }, 1, swell);
+    return;
+  }
+  // gleiche Kippung und Mitte wie die Kamera von der Seite (echoCam bei k = 1)
+  const m0 = Math.min(s.w, s.h), cx = s.w / 2, cy = s.h / 2, tilt = .36 + .1 * Math.sin(s.t / (s.bar * 8) * Math.PI * 2), sx = 1.12, oy = m0 * .14;
+  const r0 = echoR(m0, Math.hypot(cx, cy), Math.min(1, frogSeq({ ...s, t: drums - OFFSET }).g));   // äußerster Echo-Kreis in diesem Moment
+  const far = Math.hypot(cx / sx, (cy + oy) / tilt) * 1.05;
+  const outer = r0 + (far - r0) * eIn(seg(t, drums, drums + B)), inner = far * eIn(seg(t, drums + B, drums + 2 * B));
+  spaceBg(c, s, '#05060a', '#0b0d14');
+  if (inner >= far) return;
+  c.save(); c.translate(cx, cy + oy); c.scale(sx, tilt);
+  c.fillStyle = '#ffe2b0'; c.shadowColor = '#ffcf8a'; c.shadowBlur = m0 * .02;
+  c.beginPath(); c.arc(0, 0, outer, 0, Math.PI * 2);
+  if (inner > .5) { c.moveTo(inner, 0); c.arc(0, 0, inner, 0, Math.PI * 2); }
+  c.fill('evenodd'); c.restore();
+}
+// Übergang von den Strichringen zum Echo: Der fette Kreis, zu dem alle Striche verschmolzen sind, ist der allererste Echo-Kreis – ganz nah
+// herangezoomt. Einen Schlag lang zoomt das Bild heraus: Er wird kleiner und dünner, bis er genau als erster Kreis in der Mitte des Echos sitzt,
+// und läuft dann wie alle anderen nach außen. tau = Sekunden seit Beginn des Übergangs, echo(s) zeichnet das Echo.
+function zoomOut(c, s, tau, echo) {
+  const D = s.beat, step = s.beat / 2;                               // Dauer des Herauszoomens · Abstand der Echo-Kreise
+  if (tau < 0 || tau >= D) { echo(s); return; }
+  echo({ ...s, hide: Math.round((s.t - tau) / step) + 1 });          // der erste sichtbare Echo-Kreis entsteht einen halben Schlag nach dem Einsatz
+  const m0 = Math.min(s.w, s.h), cx = s.w / 2, cy = s.h / 2, Rmax = Math.hypot(cx, cy);
+  const z = 1 - eIO(tau / D), a = Math.max(0, tau - step) / (6 * s.beat);   // z: 1 = ganz nah … 0 = am Platz · a = Alter dieses Kreises
+  const r = echoR(m0, Rmax, a) + (m0 * FAT.R - echoR(m0, Rmax, 0)) * z;
+  const lw = echoW(m0, frogSeq(s).g, a), dents = (mosqDents(s) || []).map(d => ({ ...d, A: d.A * (1 - z) })).filter(d => d.A > .3);
+  c.save(); c.strokeStyle = s.fg; c.lineWidth = lw + (m0 * FAT.W - lw) * z;
+  c.globalAlpha = 1 - .6 * a * (1 - z);
+  dentCircle(c, cx, cy, r, m0, dents); c.closePath(); c.stroke(); c.restore();
+}
 const VIDEO_IDEAS = [
   (() => {
     const mf = barAt(9);                                             // nach 16 halben Takten sind die Flute-Striche in der Mitte verschwunden – hier setzen Mosquito und Frog ein
@@ -223,6 +298,24 @@ const VIDEO_IDEAS = [
         { anim: 'flute:21', from: 0, to: mf },
         // die letzten 10 Sekunden: Kamera fährt von oben zur Seite – am Ende steht genau Variation 1d „Im Raum – Vulkan mit Dellen“
         { anim: 'mosqfrog:0', from: mf, to: end, note: 'zum Schluss Kamerafahrt zur Seite → Variation 1d', draw: (c, s, t) => echoCam(c, s, (t - (end - CAM)) / CAM) },
+      ],
+    };
+  })(),
+  (() => {
+    const mf = barAt(9);                                             // nach 8 Takten steht der fette Kreis – hier setzen Mosquito und Frog ein
+    const build = barAt(19) + BEAT;                                  // Building-Einsatz
+    const drums = barAt(25);                                         // hier übernehmen die Drums
+    const CAM_AT = mf + 3, CAM_DUR = 4;                              // Kamerafahrt zur Seite: ab 3 Sekunden nach Mosquito und Frog, 4 Sekunden lang
+    const echo = (c, s, t) => echoCam(c, s, (t - CAM_AT) / CAM_DUR);
+    return {
+      title: 'Strichringe → Echo → Kreise mit Lücken',
+      text: 'Zu Beginn Striche mit Nachbildern, angeordnet wie die Punktringe: pro halbem Takt 8 auf einem Ring, immer weiter außen. Im letzten Takt vor Mosquito und Frog biegen sie sich zu Bögen und verschmelzen zu einem fetten Kreis – er ist der allererste Kreis des neuen Tons, ganz nah gesehen: Das Bild zoomt heraus ins Frog-Echo mit den Mosquito-Dellen. Kurz danach kippt die Kamera schnell zur Seite zum leuchtenden Vulkan. Mit dem Building brechen in diese Kreise Takt für Takt Lücken, die Stücke zittern und schließen sich rückwärts wieder. Wenn die Drums kommen, wachsen die Kreise zu einer großen Fläche zusammen, die über den ganzen Bildschirm hinaus wegzieht.',
+      parts: [
+        { anim: 'flute:22', from: 0, to: mf, note: 'als Striche mit Nachbildern · am Ende ein fetter Kreis', draw: (c, s) => ghostStrokes(c, s, 8 * BAR) },
+        { anim: 'mosqfrog:0', from: mf, to: build, note: 'Herauszoomen aus dem ersten Kreis · ab 0:20 kippt die Kamera zur Seite',
+          draw: (c, s, t) => zoomOut(c, s, t - mf, ss => echo(c, ss, t)) },
+        { anim: 'building:' + (IDEAS.building.length - 1), from: build, to: drums + 2 * BEAT, note: 'in den 3D-Kreisen · zum Schluss große Fläche, die zu den Drums wegzieht',
+          draw: (c, s, t) => buildRings(c, s, t, build, drums) },
       ],
     };
   })(),

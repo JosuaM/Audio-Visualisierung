@@ -182,13 +182,14 @@ header.nav .nc { justify-self: center; display: flex; align-items: center; }
 <script src="../../assets/data.js"></script>
 <script>window.IDEEN_GATE = true;</script>
 <script src="../animationen/ideen.js"></script>
+<script src="../animationen/variationen.js"></script>
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const fmt = s => { const m = Math.floor(s / 60), r = s - m * 60; return `${m}:${r < 10 ? '0' : ''}${r.toFixed(1).replace('.', ',')}`; };
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const ideaOf = id => { const [k, i] = String(id).split(':'); return (IDEAS[k] || [])[+i] || null; };
+const animOf = id => { const [k, i] = String(id).split(':'); return (IDEAS[k] || [])[+i] || null; };
 const ELEMENTS = window.ELEMENTS || [];
 const keyOf = e => e.id.replace(/-\d+$/, '');
 // Song-Zeit (Sekunden), an der eine Spur zum ersten Mal einsetzt – und Beginn eines Takts (Takt 1 = Song-Anfang)
@@ -213,12 +214,14 @@ const VIDEO_IDEAS = [
   (() => {
     const mf = barAt(9);                                             // nach 16 halben Takten sind die Flute-Striche in der Mitte verschwunden – hier setzen Mosquito und Frog ein
     const end = nextEntry(mf, ['flute', 'trumpet', 'frog']);         // bis die nächste Spur dazukommt (Building)
+    const CAM = 10;                                                  // Sekunden vor dem Ende, ab denen die Kamera zur Seite fährt
     return {
       title: 'Strichringe → Echo mit Mosquito-Dellen',
-      text: 'Zu Beginn die Flute-Strichringe (Idee 22): Ring um Ring nach außen, dann ziehen sie gestaffelt in die Mitte. Sobald sie verschwunden sind, setzen Mosquito und Frog ein und das Frog-Echo mit den Mosquito-Dellen übernimmt – bis die nächste Spur (Building) dazukommt.',
+      text: 'Zu Beginn die Flute-Strichringe (Idee 22): Ring um Ring nach außen, dann ziehen sie gestaffelt in die Mitte. Sobald sie verschwunden sind, setzen Mosquito und Frog ein und das Frog-Echo mit den Mosquito-Dellen übernimmt – bis die nächste Spur (Building) dazukommt. In den letzten 10 Sekunden davor fährt die Kamera weich von oben zur Seite: Die Kreise kippen in den Raum, die Mitte hebt sich zum leuchtenden Vulkan, und am Ende sieht man genau die Variation 1d „Im Raum – Vulkan mit Dellen“.',
       parts: [
         { anim: 'flute:21', from: 0, to: mf },
-        { anim: 'mosqfrog:0', from: mf, to: end },
+        // die letzten 10 Sekunden: Kamera fährt von oben zur Seite – am Ende steht genau Variation 1d „Im Raum – Vulkan mit Dellen“
+        { anim: 'mosqfrog:0', from: mf, to: end, note: 'zum Schluss Kamerafahrt zur Seite → Variation 1d', draw: (c, s, t) => echoCam(c, s, (t - (end - CAM)) / CAM) },
       ],
     };
   })(),
@@ -230,7 +233,7 @@ $('grid').innerHTML = VIDEO_IDEAS.map((v, i) => `<article class="box" data-i="${
   <div class="stage" title="Klicken für Vollbild"><canvas></canvas><span class="now"></span><span class="fsl">${i + 1} · ${esc(v.title)} — Esc oder Klick zum Beenden</span></div>
   <div class="cap"><h3><span class="n">${i + 1}</span>${esc(v.title)}</h3><p>${esc(v.text)}</p>
     <div class="parts" title="Abschnitte – klicken springt dorthin">${v.parts.map((p, j) => `<i data-j="${j}" style="left:${p.from / DUR * 100}%;width:${(p.to - p.from) / DUR * 100}%;--tc:var(--c${rowOf(p.anim)})"></i>`).join('')}<span class="ph"></span></div>
-    <ol class="plist">${v.parts.map((p, j) => { const it = ideaOf(p.anim); return `<li data-j="${j}" style="--tc:var(--c${rowOf(p.anim)})"><i></i><span><b>${esc(nameOf(p.anim))} · ${+p.anim.split(':')[1] + 1}</b> ${esc(it ? it.title : '(fehlt)')}</span><span class="tm2">${fmt(p.from)} – ${fmt(p.to)}</span></li>`; }).join('')}</ol>
+    <ol class="plist">${v.parts.map((p, j) => { const it = animOf(p.anim); return `<li data-j="${j}" style="--tc:var(--c${rowOf(p.anim)})"><i></i><span><b>${esc(nameOf(p.anim))} · ${+p.anim.split(':')[1] + 1}</b> ${esc(it ? it.title : '(fehlt)')}${p.note ? ` <em>(${esc(p.note)})</em>` : ''}</span><span class="tm2">${fmt(p.from)} – ${fmt(p.to)}</span></li>`; }).join('')}</ol>
   </div></article>`).join('');
 const boxes = [...document.querySelectorAll('.box')].map(el => ({ el, v: VIDEO_IDEAS[+el.dataset.i], cv: el.querySelector('canvas'), now: el.querySelector('.now'), ph: el.querySelector('.ph'), segs: [...el.querySelectorAll('.parts i')], lis: [...el.querySelectorAll('.plist li')] }));
 function sizeAll() {
@@ -284,8 +287,8 @@ function frame() {
   const s0 = { t: tt, bar: BAR, beat: BEAT, phase: ((tt / BAR) % 1 + 1) % 1, fg: COL.fg, bg: COL.bg };
   for (const b of boxes) {
     const c = b.cv.getContext('2d'); c.setTransform(b.dpr, 0, 0, b.dpr, 0, 0); c.clearRect(0, 0, b.w, b.h);
-    const p = partAt(b.v, t), j = p ? b.v.parts.indexOf(p) : -1, it = p && ideaOf(p.anim);
-    if (it) { c.save(); try { it.draw(c, { ...s0, w: b.w, h: b.h, col: COL.fg }); } catch (e) { console.error(e); } c.restore(); c.globalAlpha = 1; }
+    const p = partAt(b.v, t), j = p ? b.v.parts.indexOf(p) : -1, it = p && animOf(p.anim);
+    if (it) { c.save(); try { const ss = { ...s0, w: b.w, h: b.h, col: COL.fg }; if (p.draw) p.draw(c, ss, t); else it.draw(c, ss); } catch (e) { console.error(e); } c.restore(); c.globalAlpha = 1; }
     const lbl = p ? `${nameOf(p.anim)} · ${+p.anim.split(':')[1] + 1}` : (t >= Math.max(...b.v.parts.map(x => x.to)) ? 'Ende der Idee – ab hier noch nichts festgelegt' : '');
     if (b.now.textContent !== lbl) b.now.textContent = lbl;
     b.ph.style.left = (t / DUR * 100) + '%';

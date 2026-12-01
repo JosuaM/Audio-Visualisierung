@@ -451,6 +451,22 @@ function echoSpace(c, s, height, idea = ideaIn('frog', FE)) {
   idea.draw(W, { ...s, fg: '#ffe2b0' });
   c.setTransform(base); c.shadowBlur = 0;
 }
+// Kamerafahrt für die Videoidee „Strichringe → Echo mit Mosquito-Dellen“: k = 0 → Blick von oben (genau das Original „Echo mit Mosquito-Delle“),
+// k = 1 → Blick von der Seite, genau wie Variation 1d „Im Raum – Vulkan mit Dellen“. Dazwischen kippt die Kamera weich, der Berg wächst, Farben und Schein blenden über.
+const MF_VOLCANO = (a, g, m0) => m0 * .42 * eOut(g) * (1 - Math.min(1, a)) ** 1.6;
+function echoCam(c, s, k) {
+  const e = eIO(cl01(k)), idea = ideaIn('mosqfrog', MF);
+  if (e <= 0) { idea.draw(c, s); return; }
+  c.save(); c.globalAlpha = e; spaceBg(c, s, '#05060a', '#0b0d14'); c.restore();
+  const base = c.getTransform(), cx = s.w / 2, cy = s.h / 2, m0 = Math.min(s.w, s.h), step = s.beat / 2, F = frogSeq(s);
+  const tilt1 = .36 + .1 * Math.sin(s.t / (s.bar * 8) * Math.PI * 2), tilt = 1 + (tilt1 - 1) * e, sx = 1 + .12 * e, oy = m0 * .14 * e;
+  const t0 = s.t - Math.floor(s.t / step) * step;
+  const W = wrapCtx(c, { begin: n => { const a = (t0 + n * step) / F.L; c.setTransform(base); c.translate(cx, cy + oy); c.scale(sx, tilt); c.translate(-cx, -cy - MF_VOLCANO(a, F.g, m0) * e / tilt); } });
+  const fg = /^#[0-9a-f]{6}$/i.test(s.fg) ? mixHex(s.fg, '#ffe2b0', e) : (e < .5 ? s.fg : '#ffe2b0');
+  c.shadowColor = '#ffcf8a'; c.shadowBlur = m0 * .02 * e;
+  idea.draw(W, { ...s, fg });
+  c.setTransform(base); c.shadowBlur = 0;
+}
 // Echo mit gestrichelten Kreisen oder Punkten: Strichmuster passt sich der Liniendicke jedes Kreises an und dreht sich langsam
 function echoDash(c, s, dash, cap) {
   const W = wrapCtx(c, {});
@@ -1815,7 +1831,7 @@ const VARIATIONS = [
     spur: 'mosqfrog', idee: MF,
     title: 'Im Raum – Vulkan mit Dellen',
     desc: 'Wie der Vulkan beim Frog-Echo: Die inneren Kreise heben sich zu einem leuchtenden Berg, und die Mosquito-Dellen drücken seitlich in die Hänge hinein.',
-    draw(c, s) { echoSpace(c, s, (a, g, m0) => m0 * .42 * eOut(g) * (1 - Math.min(1, a)) ** 1.6, ideaIn('mosqfrog', MF)); },
+    draw(c, s) { echoSpace(c, s, MF_VOLCANO, ideaIn('mosqfrog', MF)); },
   },
   {
     spur: 'mosqfrog', idee: MF,

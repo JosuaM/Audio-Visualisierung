@@ -178,7 +178,14 @@ function ringSpiral(c, s, inward) {
 // stagger = true:  jeder neue Ring füllt die Lücken zwischen allen bisherigen (½, ¼, ¾, ⅛ … versetzt) – längere Striche bis fast in die Ecken,
 //                  mehr Abstand zur Mitte, und von Anfang an verblasst es von der Mitte aus in einem immer größeren Umkreis
 const VDC = k => { let v = 0, f = .5; for (; k; k >>= 1, f /= 2) if (k & 1) v += f; return v; };   // 0, ½, ¼, ¾, ⅛, ⅝ … (immer genau in die größte Lücke)
+// Weiche Zeichnung: bl > 0 zeichnet nur den Schatten der Form (die Form selbst liegt weit außerhalb des Bildes) – dadurch wirkt sie unscharf, in jedem Browser
+function softDraw(c, bl, color, fn) {
+  if (!(bl > .3)) { fn(); return; }
+  const sc = c.getTransform().a || 1, D = 30000;
+  c.save(); c.shadowColor = color; c.shadowBlur = bl * sc; c.shadowOffsetX = D; c.translate(-D / sc, 0); fn(); c.restore();
+}
 function strokeRings(c, s, stagger) {
+  const so = s.sro || {};   // optional (Videoideen): so.swirl = Strudel beim Einsaugen · so.blur / so.blurFrom = ab Ring blurFrom von Ring zu Ring unschärfer
   const N = 8, RINGS = 16, T = s.bar / 2, step = T / N;          // halber Takt, darin 8 Striche im Abstand einer 16tel
   const m0 = Math.min(s.w, s.h), cx = s.w / 2, cy = s.h / 2;
   const R0 = m0 * (stagger ? .11 : .07), RMAX = stagger ? Math.hypot(s.w, s.h) * .32 : m0 * .47;   // Mitte von Ring 1 … Ring 16 (versetzt: Richtung Ecken, der letzte Ring bleibt aber noch im Bild)
@@ -203,6 +210,8 @@ function strokeRings(c, s, stagger) {
       const peak = stagger ? R + OUT * Math.max(0, t0 - k * T) : RMAX;        // äußerster Punkt, von dem aus er zur Mitte zieht
       const pk = cl01((q - t0) / (END - t0));
       const drift = stagger ? (peak + L) * pk * pk * pk : (RMAX + L) * u * u * u;   // versetzt: jeder Ring zögert erst, zieht dann immer schneller und kommt genau zum Ende des Durchlaufs in der Mitte an
+      const sw = so.swirl ? Math.pow(pk, .6) : 0, twist = so.swirl ? so.swirl * sw * (.4 + .6 * k / (RINGS - 1)) : 0, ex = so.swirl ? so.swirl * .22 * sw : 0;   // Strudel: außen dreht es stärker, das innere Ende des Strichs läuft hinterher
+      const bl = so.blur && k >= so.blurFrom ? so.blur * m0 * (k - so.blurFrom + 1) / (RINGS - so.blurFrom) : 0;
       const fadeOn = cl01((q - t0) / T);                           // Auflösen setzt weich mit der Wanderung ein
       for (let i = 0; i < N; i++) {
         const tA = (k * N + i) * step;                             // Strich i von Ring k erscheint genau auf seiner 16tel
@@ -214,10 +223,10 @@ function strokeRings(c, s, stagger) {
         const a = (1 - fadeOn * (1 - cl01(r / FADE)))              // je näher an der Mitte, desto durchsichtiger
                 * (stagger ? eIO(cl01(r / FR)) : 1);               // versetzt: zusätzlich der blasse Umkreis
         if (a <= .01) continue;
-        const ang = -Math.PI / 2 + (i + off) * Math.PI * 2 / N;    // oben beginnend im Uhrzeigersinn
-        const dx = Math.cos(ang), dy = Math.sin(ang);
+        const ang = -Math.PI / 2 + (i + off) * Math.PI * 2 / N + twist;    // oben beginnend im Uhrzeigersinn
+        const dx = Math.cos(ang), dy = Math.sin(ang), dxi = Math.cos(ang + ex), dyi = Math.sin(ang + ex);
         c.globalAlpha = a;
-        c.beginPath(); c.moveTo(cx + dx * inner, cy + dy * inner); c.lineTo(cx + dx * outer, cy + dy * outer); c.stroke();
+        softDraw(c, bl, s.fg, () => { c.beginPath(); c.moveTo(cx + dxi * inner, cy + dyi * inner); c.lineTo(cx + dx * outer, cy + dy * outer); c.stroke(); });
       }
     }
   }
@@ -2223,12 +2232,15 @@ function circleVortex(c, s, O = {}) {   // O.fill = gefüllte Kreise (wachsen au
   c.strokeStyle = s.fg; c.fillStyle = s.fg; c.lineWidth = Math.max(1.2, m0 * .0035);
   const paint = (q, alpha) => {
     for (let k = 0; k < RINGS; k++) {
+      const kr = O.rev ? RINGS - 1 - k : k, bl = O.soft ? O.soft * m0 * .022 * Math.pow(1 - k / (RINGS - 1), 1.3) * (1 - v) : 0;   // O.rev: Ringe von außen nach innen · O.soft: Mitte wird unscharf
       const Rk = R0 * Math.pow(Q, k) * sc, R = Rk + (RC - Rk) * v, r = R0 * Math.pow(Q, k) * (O.size || .16);
       for (let i = 0; i < N; i++) {
-        const tA = (k * N + i) * step; if (q < tA) return;
+        const tA = (kr * N + i) * step; if (q < tA) { if (O.rev) continue; return; }
         const p = eOut(cl01((q - tA) / DRAW)), ang = -Math.PI / 2 + i * Math.PI * 2 / N + k * TW + rot;
         const x = cx + Math.cos(ang) * R, y = cy + Math.sin(ang) * R, a0 = ang + Math.PI;   // Kontur beginnt an der Seite zur Mitte
-        c.globalAlpha = alpha; c.beginPath();
+        c.globalAlpha = alpha;
+        softDraw(c, bl, s.fg, () => {
+        c.beginPath();
         if (O.fill && u > 0) {                         // Kugel zieht sich entlang ihres Rings zum Bogen; ab u = 1 berühren sich die Bögen → geschlossener Kreis
           const half = Math.max(.002, u * Math.PI / N * 1.02);
           c.lineCap = u >= 1 ? 'butt' : 'round'; c.lineWidth = Math.max(LW, 2 * r * p + (LW - 2 * r * p) * eIO(u));
@@ -2236,6 +2248,7 @@ function circleVortex(c, s, O = {}) {   // O.fill = gefüllte Kreise (wachsen au
         }
         else if (O.fill) { c.arc(x, y, Math.max(.1, r * (O.trail ? 1 : p)), 0, Math.PI * 2); c.fill(); }
         else { c.arc(x, y, r, a0, a0 + p * Math.PI * 2); c.stroke(); }
+        });
       }
     }
   };
@@ -2244,7 +2257,7 @@ function circleVortex(c, s, O = {}) {   // O.fill = gefüllte Kreise (wachsen au
   paint(O.done ? RINGS * T : q, A);                // O.done: alle 16 Ringe vollständig (Videoidee 3 nach dem Wirbel)
   if (O.trail && !O.done && u < .5 && q < RINGS * N * step) {   // die wandernde Kugel: von Platz g zu Platz g+1 in einer 16tel, dahinter blassere Nachbilder
     const at = gf => {                             // Lage bei „Platz gf“ (Kommazahl): Abstand und Winkel zwischen zwei Plätzen weich verbunden
-      const g0 = Math.max(0, Math.floor(gf)), fr = eIO(cl01(gf - g0)), P = g => { const k = Math.min(RINGS - 1, Math.floor(g / N)), Rk = R0 * Math.pow(Q, k) * sc;
+      const g0 = Math.max(0, Math.floor(gf)), fr = eIO(cl01(gf - g0)), P = g => { const k0 = Math.min(RINGS - 1, Math.floor(g / N)), k = O.rev ? RINGS - 1 - k0 : k0, Rk = R0 * Math.pow(Q, k) * sc;
         return [Rk + (RC - Rk) * v, -Math.PI / 2 + g * Math.PI * 2 / N + k * TW + rot, R0 * Math.pow(Q, k) * (O.size || .16)]; };
       const a = P(g0), b = P(g0 + 1), R = a[0] + (b[0] - a[0]) * fr, an = a[1] + (b[1] - a[1]) * fr, r = a[2] + (b[2] - a[2]) * fr;
       return [cx + Math.cos(an) * R, cy + Math.sin(an) * R, r];

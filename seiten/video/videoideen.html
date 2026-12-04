@@ -199,8 +199,8 @@ header.nav .nc { justify-self: center; display: flex; align-items: center; }
 <script src="../../assets/analysis.js"></script>
 <script src="../../assets/data.js"></script>
 <script>window.IDEEN_GATE = true;</script>
-<script src="../animationen/ideen.js?v=2"></script>
-<script src="../animationen/variationen.js?v=2"></script>
+<script src="../animationen/ideen.js?v=3"></script>
+<script src="../animationen/variationen.js?v=3"></script>
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
@@ -240,7 +240,7 @@ function arcStrokes(c, s, end) {
     const R0 = m0 * (DOTR.R0 + (DOTR.R1 - DOTR.R0) * k / (RINGS - 1)), R = R0 + (m0 * FAT.R - R0) * merge, t0 = end - s.bar + k / (RINGS - 1) * s.bar * .2;
     for (let i = 0; i < N; i++) {
       const tA = (k * N + i) * step; if (q < tA) continue;
-      const ang = -Math.PI / 2 + (i + VDC(k)) * Math.PI * 2 / N, dx = Math.cos(ang), dy = Math.sin(ang);
+      const ang = -Math.PI / 2 + (i + VDC(k)) * Math.PI * 2 / N , dx = Math.cos(ang), dy = Math.sin(ang);
       const grow = eOut(seg(q, tA, tA + step * .45)), u = eIO(seg(q, Math.max(t0, tA), Math.max(end - s.bar * .3, tA + step)));   // u: 0 = Strich zur Mitte … 1 = Bogen
       const half = Math.PI / N * 1.02;
       c.beginPath();
@@ -541,6 +541,37 @@ function towerDive(c, s, t, k1, k2, build, riser, drums) {
   }
   c.globalAlpha = 1;
 }
+const mkVortex = (VAR = {}) => {
+    const mf = barAt(9);                                             // nach 16 Ringen (8 Takten) steht der Wirbel – hier setzen Mosquito und Frog ein
+    const build = barAt(19) + BEAT;                                  // Building-Einsatz: ab hier fallen Kugeln in den Turm
+    const end = barAt(25);                                           // bis die Drums kommen (laut Klanghierarchie sind Mosquito und Frog bis dahin zu sehen)
+    const riser = entry('riser'), RISE = 2;                          // mit dem Riser steigt die Kamera in 2 Sekunden nach oben, dann taucht sie bis zu den Drums hinunter
+    const fin = DUR;                                                 // danach: nur noch der goldene Ball, der mit den Drums vibriert – bis zum Ende des Songs
+    const JOIN = BEAT * 1.5, PULL = BEAT * 2;                        // im letzten Takt verbinden sich die Kugeln jedes Rings zu einer Kreiskontur (1½ Schläge), dann ziehen sich die
+                                                                     // 16 Kreise im letzten halben Takt zur Mitte zusammen – zu einem kleinen Kreis, genauso groß und dick wie der erste
+                                                                     // Echo-Kreis. Dieser Kreis bleibt stehen und läuft mit Mosquito und Frog als erster Echo-Kreis nach außen (kein schwarzes Bild).
+    const CAM_AT = mf + 3, CAM_DUR = 4;                              // Kamerafahrt zur Seite wie bei Idee 2: ab 3 Sekunden nach Mosquito und Frog, 4 Sekunden lang
+    const TW = barAt(16), TW_END = barAt(17);                        // um Sekunde 32: der Vulkan erweitert sich in einem Takt zum Turm (Variation 1e) – fertig, wenn der Mosquito/Frog-Ablauf neu beginnt
+    const V = { fill: true, size: .1, trail: true, rev: !!VAR.rev };   // trail: eine Kugel wandert mit Nachbildern die Ringe entlang und lässt an jedem Platz eine Kugel liegen
+    return {
+      title: VAR.rev ? 'Wirbel von außen nach innen, Mitte wird unscharf → Echo' : 'Wirbel aus Kreisen → Echo mit Mosquito-Dellen',
+      text: (VAR.rev ? 'Wie Idee 3, nur wird der Wirbel von außen nach innen gebildet: der äußerste Ring zuerst, der innerste zuletzt. Ab Takt 5 (ca. 8 s) wird die Mitte langsam unschärfer, genau auf den Takt. Alles Weitere ist wie bei Idee 3. ' : '') + ('Zu Beginn der Wirbel aus gefüllten Kreisen (Variation 24a), gezeichnet wie beim fallenden Kreis mit Nachbildern: Eine Kugel wandert mit Nachbildern im Uhrzeigersinn von Platz zu Platz und lässt an jedem eine Kugel liegen – pro halbem Takt ein Ring aus 8 Kugeln, 16 Ringe lang, bis 8 Spiralarme stehen. Im letzten Takt vor Mosquito und Frog ziehen sich die 8 Kugeln jedes Rings zu Bögen auseinander und verbinden sich zu einer Kreiskontur – aus dem Wirbel werden 16 Kreise. Im letzten halben Takt ziehen sich alle 16 Kreise weich zur Mitte zusammen, bis sie ein kleiner Kreis sind – genauso groß und dick wie der erste Kreis des Frog-Echos. Er bleibt stehen und läuft mit Mosquito und Frog als erster Echo-Kreis nach außen – fließend geht es ins Echo mit den Mosquito-Dellen über, ohne dass das Bild leer wird. Kurz danach kippt die Kamera wie bei Idee 2 schnell zur Seite zum leuchtenden Vulkan (Variation 1d „Im Raum – Vulkan mit Dellen“). Um Sekunde 32 (Takt 16) erweitert sich der Vulkan: Die Kreise wandern immer weiter nach unten, die Kamera zoomt kurz heraus, und man erkennt einen Turm aus Kreisen, der die ganze Zeit nach oben wächst (Variation 1e „Im Raum – dauerhaft nach oben“). Mit dem Building fallen in jedem Takt zwei kleine Kugeln (Schlag 1 und 2) genau durch das Loch des obersten Rings in den Turm, auf seiner Achse durch alle Ringe hindurch und unten aus dem Bild. Auf Schlag 3 läuft eine Welle von unten nach oben durch den ganzen Turm: Die Ringe leuchten hell auf und wackeln seitlich, zu Schlag 4 klingt es ab. Mit dem Riser steigt die Kamera nach oben, bis man von oben in den Turm schaut – ganz unten, unter der Spirale, liegt ein goldener Ball, in den die Kugeln fallen; jede, die ankommt, lässt ihn vibrieren und aufleuchten. Dann taucht die Kamera immer schneller hinunter, zwei weitere Kugeln fliegen vom Bildrand herein, die Ringe verschwinden, und am Ende ist nur noch der Ball in der Bildmitte da. Mit Drums und Ringtone vibriert er bei jedem Schlag, in Schlag 1, 2 und 3 fliegen je zwei Ringe von außen auf ihn zu und werden aufgenommen, und in Schlag 4 stößt er vier Kugeln nacheinander aus – bis zum Ende.'),
+      parts: [
+        { anim: 'flute:23', from: 0, to: mf, note: 'als Variation 24a gefüllt · am Ende verbinden sich die Kugeln zu 16 Kreisen, die zur Mitte ziehen',
+          draw: (c, s, t) => circleVortex(c, s, { ...V, soft: VAR.rev ? eIO(clamp((t - barAt(5)) / (mf - barAt(5)), 0, 1)) : 0, connect: eIO(clamp((t - (mf - PULL - JOIN)) / JOIN, 0, 1)), collapse: eIO(clamp((t - (mf - PULL)) / PULL, 0, 1)) }) },
+        { anim: 'mosqfrog:0', from: mf, to: TW, note: 'beginnt mit dem Kreis, zu dem die 16 Kreise verschmolzen sind · ab 3 s nach Einsatz kippt die Kamera zur Seite → Variation 1d',
+          draw: (c, s, t) => zoomOut(c, s, t - mf, ss => echoCam(c, ss, (t - CAM_AT) / CAM_DUR), false) },
+        { anim: 'mosqfrog:0', from: TW, to: build, note: 'die Kreise wandern weiter nach unten, die Kamera zoomt heraus → Variation 1e „Im Raum – dauerhaft nach oben“',
+          draw: (c, s, t) => volcanoToTower(c, s, eIO(clamp((t - TW) / (TW_END - TW), 0, 1))) },
+        { anim: 'building:0', from: build, to: riser, note: 'pro Takt fallen 2 kleine Kugeln durch das Loch des obersten Rings durch den Turm, auf Schlag 3 läuft eine Leucht- und Wackelwelle von unten nach oben',
+          draw: (c, s, t) => towerDrops(c, s, t, build) },
+        { anim: 'riser:0', from: riser, to: end, note: 'die Kamera steigt nach oben und taucht in den Turm hinunter, die letzten Kugeln fallen bis in den Ball ganz unten',
+          draw: (c, s, t) => towerDive(c, s, t, (t - riser) / RISE, (t - riser - RISE) / (end - riser - RISE), build, riser, end) },
+        { anim: 'ring:0', from: end, to: fin, note: 'nur noch der goldene Ball: vibriert mit den Drums; im Ringtone-Rhythmus fliegen je zwei Ringe auf ihn zu, in Schlag 4 stößt er vier Kugeln aus',
+          draw: (c, s, t) => towerDive(c, s, t, 1, 1, build, riser, end) },
+      ],
+    };
+  };
 const VIDEO_IDEAS = [
   (() => {
     const mf = barAt(9);                                             // nach 16 halben Takten sind die Flute-Striche in der Mitte verschwunden – hier setzen Mosquito und Frog ein
@@ -575,34 +606,28 @@ const VIDEO_IDEAS = [
       ],
     };
   })(),
+  mkVortex(),
+  mkVortex({ rev: true }),
   (() => {
-    const mf = barAt(9);                                             // nach 16 Ringen (8 Takten) steht der Wirbel – hier setzen Mosquito und Frog ein
-    const build = barAt(19) + BEAT;                                  // Building-Einsatz: ab hier fallen Kugeln in den Turm
-    const end = barAt(25);                                           // bis die Drums kommen (laut Klanghierarchie sind Mosquito und Frog bis dahin zu sehen)
-    const riser = entry('riser'), RISE = 2;                          // mit dem Riser steigt die Kamera in 2 Sekunden nach oben, dann taucht sie bis zu den Drums hinunter
-    const fin = DUR;                                                 // danach: nur noch der goldene Ball, der mit den Drums vibriert – bis zum Ende des Songs
-    const JOIN = BEAT * 1.5, PULL = BEAT * 2;                        // im letzten Takt verbinden sich die Kugeln jedes Rings zu einer Kreiskontur (1½ Schläge), dann ziehen sich die
-                                                                     // 16 Kreise im letzten halben Takt zur Mitte zusammen – zu einem kleinen Kreis, genauso groß und dick wie der erste
-                                                                     // Echo-Kreis. Dieser Kreis bleibt stehen und läuft mit Mosquito und Frog als erster Echo-Kreis nach außen (kein schwarzes Bild).
-    const CAM_AT = mf + 3, CAM_DUR = 4;                              // Kamerafahrt zur Seite wie bei Idee 2: ab 3 Sekunden nach Mosquito und Frog, 4 Sekunden lang
-    const TW = barAt(16), TW_END = barAt(17);                        // um Sekunde 32: der Vulkan erweitert sich in einem Takt zum Turm (Variation 1e) – fertig, wenn der Mosquito/Frog-Ablauf neu beginnt
-    const V = { fill: true, size: .1, trail: true };   // trail: eine Kugel wandert mit Nachbildern die Ringe entlang und lässt an jedem Platz eine Kugel liegen
+    const mf = barAt(9);                                             // nach 8 Takten sind alle Striche in der Mitte verschwunden – hier setzen Mosquito und Frog einfach ein
+    const end = nextEntry(mf, ['flute', 'trumpet', 'frog']);         // wie Idee 1
+    const CAM_AT = mf + 3, CAM_DUR = 4;
+    const SRO = { swirl: Math.PI * 1.3, blur: .014, blurFrom: 9 };   // Strudel beim Einsaugen · Unschärfe der äußeren Ringe ab dem 10. halben Takt (10. Ring), aufsteigend
+    const spiral = (c, s) => {                                       // wie Variation 22c „Mit Nachbild“ (Nachbilder wandern etwas nach außen), aber mit Strudel und Unschärfe
+      const n = 7, dt = s.bar / 2 / 8 * .6, [A, a] = layer('acc', s);
+      for (let j = n - 1; j >= 0; j--) {
+        const [L] = paintIdea('tmp', s, S22, s.t - j * dt, s.fg, { sro: SRO }), k = 1 + j * .045;
+        a.save(); a.globalAlpha = j ? .4 * (1 - j / n) : 1; a.translate(s.w / 2, s.h / 2); a.scale(k, k); a.drawImage(L, -s.w / 2, -s.h / 2, s.w, s.h); a.restore();
+      }
+      c.drawImage(A, 0, 0, s.w, s.h);
+    };
     return {
-      title: 'Wirbel aus Kreisen → Echo mit Mosquito-Dellen',
-      text: 'Zu Beginn der Wirbel aus gefüllten Kreisen (Variation 24a), gezeichnet wie beim fallenden Kreis mit Nachbildern: Eine Kugel wandert mit Nachbildern im Uhrzeigersinn von Platz zu Platz und lässt an jedem eine Kugel liegen – pro halbem Takt ein Ring aus 8 Kugeln, 16 Ringe lang, bis 8 Spiralarme stehen. Im letzten Takt vor Mosquito und Frog ziehen sich die 8 Kugeln jedes Rings zu Bögen auseinander und verbinden sich zu einer Kreiskontur – aus dem Wirbel werden 16 Kreise. Im letzten halben Takt ziehen sich alle 16 Kreise weich zur Mitte zusammen, bis sie ein kleiner Kreis sind – genauso groß und dick wie der erste Kreis des Frog-Echos. Er bleibt stehen und läuft mit Mosquito und Frog als erster Echo-Kreis nach außen – fließend geht es ins Echo mit den Mosquito-Dellen über, ohne dass das Bild leer wird. Kurz danach kippt die Kamera wie bei Idee 2 schnell zur Seite zum leuchtenden Vulkan (Variation 1d „Im Raum – Vulkan mit Dellen“). Um Sekunde 32 (Takt 16) erweitert sich der Vulkan: Die Kreise wandern immer weiter nach unten, die Kamera zoomt kurz heraus, und man erkennt einen Turm aus Kreisen, der die ganze Zeit nach oben wächst (Variation 1e „Im Raum – dauerhaft nach oben“). Mit dem Building fallen in jedem Takt zwei kleine Kugeln (Schlag 1 und 2) genau durch das Loch des obersten Rings in den Turm, auf seiner Achse durch alle Ringe hindurch und unten aus dem Bild. Auf Schlag 3 läuft eine Welle von unten nach oben durch den ganzen Turm: Die Ringe leuchten hell auf und wackeln seitlich, zu Schlag 4 klingt es ab. Mit dem Riser steigt die Kamera nach oben, bis man von oben in den Turm schaut – ganz unten, unter der Spirale, liegt ein goldener Ball, in den die Kugeln fallen; jede, die ankommt, lässt ihn vibrieren und aufleuchten. Dann taucht die Kamera immer schneller hinunter, zwei weitere Kugeln fliegen vom Bildrand herein, die Ringe verschwinden, und am Ende ist nur noch der Ball in der Bildmitte da. Mit Drums und Ringtone vibriert er bei jedem Schlag, in Schlag 1, 2 und 3 fliegen je zwei Ringe von außen auf ihn zu und werden aufgenommen, und in Schlag 4 stößt er vier Kugeln nacheinander aus – bis zum Ende.',
+      title: 'Strudel aus Strichen → Echo mit Mosquito-Dellen',
+      text: 'Wie Idee 1: die Flute-Strichringe mit Nachbildern, die beim Aufbau ein Stück nach außen mitwandern. Ab dem 10. halben Takt werden die äußeren Ringe von Ring zu Ring unschärfer. Beim Einsaugen zur Mitte drehen sich die Striche wie ein Strudel. Ohne Überleitung setzen dann Mosquito und Frog ein, danach läuft es wie bei Idee 1 weiter.',
       parts: [
-        { anim: 'flute:23', from: 0, to: mf, note: 'als Variation 24a gefüllt · am Ende verbinden sich die Kugeln zu 16 Kreisen, die zur Mitte ziehen',
-          draw: (c, s, t) => circleVortex(c, s, { ...V, connect: eIO(clamp((t - (mf - PULL - JOIN)) / JOIN, 0, 1)), collapse: eIO(clamp((t - (mf - PULL)) / PULL, 0, 1)) }) },
-        { anim: 'mosqfrog:0', from: mf, to: TW, note: 'beginnt mit dem Kreis, zu dem die 16 Kreise verschmolzen sind · ab 3 s nach Einsatz kippt die Kamera zur Seite → Variation 1d',
-          draw: (c, s, t) => zoomOut(c, s, t - mf, ss => echoCam(c, ss, (t - CAM_AT) / CAM_DUR), false) },
-        { anim: 'mosqfrog:0', from: TW, to: build, note: 'die Kreise wandern weiter nach unten, die Kamera zoomt heraus → Variation 1e „Im Raum – dauerhaft nach oben“',
-          draw: (c, s, t) => volcanoToTower(c, s, eIO(clamp((t - TW) / (TW_END - TW), 0, 1))) },
-        { anim: 'building:0', from: build, to: riser, note: 'pro Takt fallen 2 kleine Kugeln durch das Loch des obersten Rings durch den Turm, auf Schlag 3 läuft eine Leucht- und Wackelwelle von unten nach oben',
-          draw: (c, s, t) => towerDrops(c, s, t, build) },
-        { anim: 'riser:0', from: riser, to: end, note: 'die Kamera steigt nach oben und taucht in den Turm hinunter, die letzten Kugeln fallen bis in den Ball ganz unten',
-          draw: (c, s, t) => towerDive(c, s, t, (t - riser) / RISE, (t - riser - RISE) / (end - riser - RISE), build, riser, end) },
-        { anim: 'ring:0', from: end, to: fin, note: 'nur noch der goldene Ball: vibriert mit den Drums; im Ringtone-Rhythmus fliegen je zwei Ringe auf ihn zu, in Schlag 4 stößt er vier Kugeln aus',
-          draw: (c, s, t) => towerDive(c, s, t, 1, 1, build, riser, end) },
+        { anim: 'flute:21', from: 0, to: mf, note: 'Strichringe mit Nachbildern · äußere Ringe unscharf · beim Einsaugen Strudel', draw: spiral },
+        { anim: 'mosqfrog:0', from: mf, to: end, note: 'setzt einfach ein · wie Idee 1: Kamera von unten um das Echo herum nach schräg oben',
+          draw: (c, s, t) => typeof MF_VOLCANO !== 'undefined' ? echoOrbit(c, s, (t - CAM_AT) / CAM_DUR) : animOf('mosqfrog:0').draw(c, s) },
       ],
     };
   })(),

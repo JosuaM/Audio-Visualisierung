@@ -143,6 +143,10 @@ header.nav .nc { justify-self: center; display: flex; align-items: center; }
 /* Videoideen: eine Idee = das ganze Video, breite Bühne */
 .vgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 520px), 1fr)); gap: 14px; }
 .vgrid .stage { aspect-ratio: 16 / 9; }
+.vgrid .box { grid-template-rows: auto 1fr; }
+.vgrid .cap { align-content: start; }
+.vgrid .cap p { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 2.8em; }
+.vgrid .plist { display: none; }
 .parts { position: relative; height: 22px; margin-top: 10px; border-radius: 5px; background: var(--bg); border: 1px solid var(--line); overflow: hidden; cursor: pointer; }
 .parts i { position: absolute; top: 0; bottom: 0; background: var(--tc); opacity: .55; border-right: 1px solid var(--panel); }
 .parts i.on { opacity: 1; }
@@ -610,7 +614,7 @@ $('grid').innerHTML = VIDEO_IDEAS.map((v, i) => `<article class="box" data-i="${
   <div class="stage" title="Klicken für Vollbild"><canvas></canvas><span class="now"></span><span class="fsl">${i + 1} · ${esc(v.title)} — Esc oder Klick zum Beenden</span>
     <div class="fsbar"><button class="fsplay" aria-label="Abspielen"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z"/></svg></button><span class="fst"></span><div class="fsprog" role="slider" aria-label="Position im Song"><div class="fsfill"></div><div class="fsknob"></div></div><span class="fshint">← → 5 s</span></div></div>
   <div class="cap"><h3><span class="n">${i + 1}</span>${esc(v.title)}</h3><p>${esc(v.text)}</p>
-    <div class="parts" title="Abschnitte – klicken springt dorthin">${v.parts.map((p, j) => `<i data-j="${j}" style="left:${p.from / DUR * 100}%;width:${(p.to - p.from) / DUR * 100}%;--tc:var(--c${rowOf(p.anim)})"></i>`).join('')}<span class="ph"></span></div>
+    <div class="parts" title="Abschnitte – klicken springt dorthin">${v.parts.map((p, j) => `<i data-j="${j}" title="${esc(nameOf(p.anim))} · ${+p.anim.split(':')[1] + 1}" style="left:${p.from / DUR * 100}%;width:${(p.to - p.from) / DUR * 100}%;--tc:var(--c${rowOf(p.anim)})"></i>`).join('')}<span class="ph"></span></div>
     <ol class="plist">${v.parts.map((p, j) => { const it = animOf(p.anim); return `<li data-j="${j}" style="--tc:var(--c${rowOf(p.anim)})"><i></i><span><b>${esc(nameOf(p.anim))} · ${+p.anim.split(':')[1] + 1}</b> ${esc(it ? it.title : '(fehlt)')}${p.note ? ` <em>(${esc(p.note)})</em>` : ''}</span><span class="tm2">${fmt(p.from)} – ${fmt(p.to)}</span></li>`; }).join('')}</ol>
   </div></article>`).join('');
 const boxes = [...document.querySelectorAll('.box')].map(el => ({ el, v: VIDEO_IDEAS[+el.dataset.i], cv: el.querySelector('canvas'), now: el.querySelector('.now'), ph: el.querySelector('.ph'), segs: [...el.querySelectorAll('.parts i')], lis: [...el.querySelectorAll('.plist li')], stage: el.querySelector('.stage'), fsfill: el.querySelector('.fsfill'), fsknob: el.querySelector('.fsknob'), fst: el.querySelector('.fst'), fsplay: el.querySelector('.fsplay') }));

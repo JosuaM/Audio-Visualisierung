@@ -552,13 +552,14 @@ const mkVortex = (VAR = {}) => {
                                                                      // Echo-Kreis. Dieser Kreis bleibt stehen und läuft mit Mosquito und Frog als erster Echo-Kreis nach außen (kein schwarzes Bild).
     const CAM_AT = mf + 3, CAM_DUR = 4;                              // Kamerafahrt zur Seite wie bei Idee 2: ab 3 Sekunden nach Mosquito und Frog, 4 Sekunden lang
     const TW = barAt(16), TW_END = barAt(17);                        // um Sekunde 32: der Vulkan erweitert sich in einem Takt zum Turm (Variation 1e) – fertig, wenn der Mosquito/Frog-Ablauf neu beginnt
+    const DRIFT = .15;                                               // Idee 4: ab der Hälfte des Wirbels wandern alle Kugeln um 15 % nach außen
     const V = { fill: true, size: .1, trail: true, rev: !!VAR.rev };   // trail: eine Kugel wandert mit Nachbildern die Ringe entlang und lässt an jedem Platz eine Kugel liegen
     return {
-      title: VAR.rev ? 'Wirbel von außen nach innen, Mitte wird unscharf → Echo' : 'Wirbel aus Kreisen → Echo mit Mosquito-Dellen',
-      text: (VAR.rev ? 'Wie Idee 3, nur wird der Wirbel von außen nach innen gebildet: der äußerste Ring zuerst, der innerste zuletzt. Ab Takt 5 (ca. 8 s) wird die Mitte langsam unschärfer, genau auf den Takt. Alles Weitere ist wie bei Idee 3. ' : '') + ('Zu Beginn der Wirbel aus gefüllten Kreisen (Variation 24a), gezeichnet wie beim fallenden Kreis mit Nachbildern: Eine Kugel wandert mit Nachbildern im Uhrzeigersinn von Platz zu Platz und lässt an jedem eine Kugel liegen – pro halbem Takt ein Ring aus 8 Kugeln, 16 Ringe lang, bis 8 Spiralarme stehen. Im letzten Takt vor Mosquito und Frog ziehen sich die 8 Kugeln jedes Rings zu Bögen auseinander und verbinden sich zu einer Kreiskontur – aus dem Wirbel werden 16 Kreise. Im letzten halben Takt ziehen sich alle 16 Kreise weich zur Mitte zusammen, bis sie ein kleiner Kreis sind – genauso groß und dick wie der erste Kreis des Frog-Echos. Er bleibt stehen und läuft mit Mosquito und Frog als erster Echo-Kreis nach außen – fließend geht es ins Echo mit den Mosquito-Dellen über, ohne dass das Bild leer wird. Kurz danach kippt die Kamera wie bei Idee 2 schnell zur Seite zum leuchtenden Vulkan (Variation 1d „Im Raum – Vulkan mit Dellen“). Um Sekunde 32 (Takt 16) erweitert sich der Vulkan: Die Kreise wandern immer weiter nach unten, die Kamera zoomt kurz heraus, und man erkennt einen Turm aus Kreisen, der die ganze Zeit nach oben wächst (Variation 1e „Im Raum – dauerhaft nach oben“). Mit dem Building fallen in jedem Takt zwei kleine Kugeln (Schlag 1 und 2) genau durch das Loch des obersten Rings in den Turm, auf seiner Achse durch alle Ringe hindurch und unten aus dem Bild. Auf Schlag 3 läuft eine Welle von unten nach oben durch den ganzen Turm: Die Ringe leuchten hell auf und wackeln seitlich, zu Schlag 4 klingt es ab. Mit dem Riser steigt die Kamera nach oben, bis man von oben in den Turm schaut – ganz unten, unter der Spirale, liegt ein goldener Ball, in den die Kugeln fallen; jede, die ankommt, lässt ihn vibrieren und aufleuchten. Dann taucht die Kamera immer schneller hinunter, zwei weitere Kugeln fliegen vom Bildrand herein, die Ringe verschwinden, und am Ende ist nur noch der Ball in der Bildmitte da. Mit Drums und Ringtone vibriert er bei jedem Schlag, in Schlag 1, 2 und 3 fliegen je zwei Ringe von außen auf ihn zu und werden aufgenommen, und in Schlag 4 stößt er vier Kugeln nacheinander aus – bis zum Ende.'),
+      title: VAR.rev ? 'Wirbel von außen nach innen, Kugeln wandern nach außen → Echo' : 'Wirbel aus Kreisen → Echo mit Mosquito-Dellen',
+      text: (VAR.rev ? 'Wie Idee 3, nur wird der Wirbel von außen nach innen gebildet: der äußerste Ring zuerst, der innerste zuletzt. Ab der Hälfte (Takt 5, ca. 8 s) wandern alle Kugeln langsam ein Stück nach außen, bis sich die Kugeln im letzten Takt zu Kreisen verbinden. Alles Weitere ist wie bei Idee 3. ' : '') + ('Zu Beginn der Wirbel aus gefüllten Kreisen (Variation 24a), gezeichnet wie beim fallenden Kreis mit Nachbildern: Eine Kugel wandert mit Nachbildern im Uhrzeigersinn von Platz zu Platz und lässt an jedem eine Kugel liegen – pro halbem Takt ein Ring aus 8 Kugeln, 16 Ringe lang, bis 8 Spiralarme stehen. Im letzten Takt vor Mosquito und Frog ziehen sich die 8 Kugeln jedes Rings zu Bögen auseinander und verbinden sich zu einer Kreiskontur – aus dem Wirbel werden 16 Kreise. Im letzten halben Takt ziehen sich alle 16 Kreise weich zur Mitte zusammen, bis sie ein kleiner Kreis sind – genauso groß und dick wie der erste Kreis des Frog-Echos. Er bleibt stehen und läuft mit Mosquito und Frog als erster Echo-Kreis nach außen – fließend geht es ins Echo mit den Mosquito-Dellen über, ohne dass das Bild leer wird. Kurz danach kippt die Kamera wie bei Idee 2 schnell zur Seite zum leuchtenden Vulkan (Variation 1d „Im Raum – Vulkan mit Dellen“). Um Sekunde 32 (Takt 16) erweitert sich der Vulkan: Die Kreise wandern immer weiter nach unten, die Kamera zoomt kurz heraus, und man erkennt einen Turm aus Kreisen, der die ganze Zeit nach oben wächst (Variation 1e „Im Raum – dauerhaft nach oben“). Mit dem Building fallen in jedem Takt zwei kleine Kugeln (Schlag 1 und 2) genau durch das Loch des obersten Rings in den Turm, auf seiner Achse durch alle Ringe hindurch und unten aus dem Bild. Auf Schlag 3 läuft eine Welle von unten nach oben durch den ganzen Turm: Die Ringe leuchten hell auf und wackeln seitlich, zu Schlag 4 klingt es ab. Mit dem Riser steigt die Kamera nach oben, bis man von oben in den Turm schaut – ganz unten, unter der Spirale, liegt ein goldener Ball, in den die Kugeln fallen; jede, die ankommt, lässt ihn vibrieren und aufleuchten. Dann taucht die Kamera immer schneller hinunter, zwei weitere Kugeln fliegen vom Bildrand herein, die Ringe verschwinden, und am Ende ist nur noch der Ball in der Bildmitte da. Mit Drums und Ringtone vibriert er bei jedem Schlag, in Schlag 1, 2 und 3 fliegen je zwei Ringe von außen auf ihn zu und werden aufgenommen, und in Schlag 4 stößt er vier Kugeln nacheinander aus – bis zum Ende.'),
       parts: [
         { anim: 'flute:23', from: 0, to: mf, note: 'als Variation 24a gefüllt · am Ende verbinden sich die Kugeln zu 16 Kreisen, die zur Mitte ziehen',
-          draw: (c, s, t) => circleVortex(c, s, { ...V, soft: VAR.rev ? eIO(clamp((t - barAt(5)) / (mf - barAt(5)), 0, 1)) : 0, connect: eIO(clamp((t - (mf - PULL - JOIN)) / JOIN, 0, 1)), collapse: eIO(clamp((t - (mf - PULL)) / PULL, 0, 1)) }) },
+          draw: (c, s, t) => circleVortex(c, s, { ...V, scale: VAR.rev ? 1 + DRIFT * eIO(clamp((t - barAt(5)) / (mf - PULL - JOIN - barAt(5)), 0, 1)) : 1, connect: eIO(clamp((t - (mf - PULL - JOIN)) / JOIN, 0, 1)), collapse: eIO(clamp((t - (mf - PULL)) / PULL, 0, 1)) }) },
         { anim: 'mosqfrog:0', from: mf, to: TW, note: 'beginnt mit dem Kreis, zu dem die 16 Kreise verschmolzen sind · ab 3 s nach Einsatz kippt die Kamera zur Seite → Variation 1d',
           draw: (c, s, t) => zoomOut(c, s, t - mf, ss => echoCam(c, ss, (t - CAM_AT) / CAM_DUR), false) },
         { anim: 'mosqfrog:0', from: TW, to: build, note: 'die Kreise wandern weiter nach unten, die Kamera zoomt heraus → Variation 1e „Im Raum – dauerhaft nach oben“',
@@ -572,6 +573,169 @@ const mkVortex = (VAR = {}) => {
       ],
     };
   };
+/* ═════════════════════════════════════════════════════════════════════════
+   Videoidee 6 „Vom Punkt zum Raum“ – eine Bildsprache für alle Spuren:
+   · Lautstärke = Größe (lauter = größer) · Rhythmus = Erscheinen (jeder Ton ein neues Element, genau auf seiner 16tel / seinem Schlag)
+   · Tonlänge = Ausbreitung (je länger, desto weiter nach außen) · stechende Töne = Verformung (Dellen, Druckwellen)
+   · kurze Töne = Punkte, gehaltene Töne = Linien/Konturen · Spannung = Dimension (1D → 2D → 3D), mit der Spannung wird die Kamera schneller
+   ═════════════════════════════════════════════════════════════════════════ */
+// Lautstärke des Songs 0 … 1 (aus den Spitzenwerten in analysis.js, 0,15 s gemittelt, 5 %–98 % gedehnt) – Songzeit in Sekunden
+const LOUD = (() => {
+  const S = window.SONG; if (!S || !S.peaks) return () => .5;
+  const raw = Uint8Array.from(atob(S.peaks), ch => ch.charCodeAt(0)), pk = new Int8Array(raw.buffer), pr = S.peakRate || 250, np = pk.length >> 1;
+  const sq = new Float64Array(np + 1);
+  for (let i = 0; i < np; i++) { const a = Math.max(Math.abs(pk[2 * i]), Math.abs(pk[2 * i + 1])) / 127; sq[i + 1] = sq[i] + a * a; }
+  const R = 50, N = Math.ceil(S.dur * R) + 1, db = new Float32Array(N);
+  for (let j = 0; j < N; j++) { const i0 = clamp(Math.floor((j / R - .075) * pr), 0, np), i1 = clamp(Math.ceil((j / R + .075) * pr), 0, np); db[j] = 10 * Math.log10((sq[i1] - sq[i0]) / Math.max(1, i1 - i0) + 1e-8); }
+  const so = Float32Array.from(db).sort(), lo = so[Math.floor(N * .05)], hi = so[Math.floor(N * .98)];
+  const v = db.map(x => clamp((x - lo) / (hi - lo || 1), 0, 1));
+  return t => { const x = clamp(t, 0, S.dur) * R, i = Math.floor(x), k = x - i; return v[Math.min(N - 1, i)] * (1 - k) + v[Math.min(N - 1, i + 1)] * k; };
+})();
+// Akt 1 + 2 (Flute): 1D-Echo aus Punkten → 2D. Auf jeder 16tel entsteht in der Mitte ein Punktpaar, das wie ein Echo nach links und rechts
+// wandert (einen Takt lang) und dabei kleiner wird – Größe = Lautstärke beim Anschlag. Ab Takt 5 faltet sich die Linie auf: 2 → 4 → 8 → 16 Punkte pro Echo
+// (Takt 5, 6, 7 – je ein Schlag lang, federnd), die Echos drehen sich zu Spiralarmen. Im letzten halben Takt zieht sich alles in die Mitte
+// zu einem kleinen Kreis zusammen – genau dem ersten Kreis des Frog-Echos. t = Songzeit, mf = Einsatz von Mosquito und Frog
+function dimDots(c, s, t, mf) {
+  const B = s.beat, ST = B / 4, LIFE = s.bar * (1 + eIO(seg(t, barAt(5), barAt(6)))), m0 = Math.min(s.w, s.h), cx = s.w / 2, cy = s.h / 2, TAU = Math.PI * 2;
+  const lvP = [1, ...[5, 6, 7].map(k => eBack(cl01((t - barAt(k)) / B)))];   // Aufklappen der Stufen 1–3
+  const v = eIO(seg(t, mf - 2 * B, mf)), twist = .9 * eIO(seg(t, barAt(5), barAt(8)));   // v: Zusammenziehen · twist: Drehung je Sekunde Alter (Spiralarme)
+  const Rmax = s.w / 2 + (Math.hypot(cx, cy) - s.w / 2) * eIO(seg(t, barAt(5), barAt(6)));
+  const lvl = j => j % 8 === 0 ? 0 : j % 4 === 0 ? 1 : j % 2 === 0 ? 2 : 3, th = j => j * TAU / 16;
+  const A = j => { const l = lvl(j); if (!l) return th(j); const p = j - (8 >> l); return A(p) + (th(j) - th(p)) * lvP[l]; };
+  const angs = Array.from({ length: 16 }, (_, j) => A(j));
+  const line = .22 * (1 - cl01(lvP[1])) * (1 - v);                  // feine Linie, solange es eindimensional ist
+  if (line > .01) { c.save(); c.globalAlpha = line; c.strokeStyle = s.fg; c.lineWidth = 1; c.beginPath(); c.moveTo(0, cy); c.lineTo(s.w, cy); c.stroke(); c.restore(); }
+  c.fillStyle = s.fg;
+  for (let n = Math.floor((s.t - LIFE) / ST); n <= Math.floor(s.t / ST); n++) {
+    const tn = n * ST, a = s.t - tn, u = a / LIFE; if (tn < 0 || a < 0 || u > 1 || tn + OFFSET > mf - 2 * B + .01) continue;   // während des Zusammenziehens keine neuen
+    let R = m0 * .015 + (Rmax - m0 * .015) * Math.pow(u, .75); R += (m0 * .02 - R) * v;
+    let r = m0 * .016 * (.2 + 1.4 * LOUD(tn + OFFSET)) * (1 - .6 * u) * Math.max(0, eBack(cl01(a / (ST * .8)))); r += (m0 * .0065 - r) * v;
+    const al = Math.max(v, cl01((1 - u) / .2));
+    for (let j = 0; j < 16; j++) {
+      const l = lvl(j); if (l && lvP[l] <= .001) continue;
+      const an = angs[j] - a * twist;
+      c.globalAlpha = al * (l ? cl01(lvP[l] * 3) : 1);
+      c.beginPath(); c.arc(cx + Math.cos(an) * R, cy + Math.sin(an) * R, Math.max(.3, r), 0, TAU); c.fill();
+    }
+  }
+  c.globalAlpha = 1;
+}
+// Zeichenfläche, die alles um die Bildmitte dreht (rot) und zur Mitte staucht (sc) – bevor die Kamera es in den Raum kippt
+function camWrap(c, s, rot, sc = 1) {
+  const cx = s.w / 2, cy = s.h / 2, C = Math.cos(rot), S = Math.sin(rot);
+  const P = (x, y) => { const dx = (x - cx) * sc, dy = (y - cy) * sc; return [cx + dx * C - dy * S, cy + dx * S + dy * C]; };
+  return new Proxy(c, {
+    get(t, k) {
+      if (k === 'moveTo' || k === 'lineTo') return (x, y) => { const q = P(x, y); t[k](q[0], q[1]); };
+      if (k === 'arc') return (x, y, r, a0, a1, ccw) => { const q = P(x, y); t.arc(q[0], q[1], Math.max(.01, r * sc), a0 + rot, a1 + rot, ccw); };
+      const v = t[k]; return typeof v === 'function' ? v.bind(t) : v;
+    },
+    set(t, k, v) { t[k] = v; return true; },
+  });
+}
+// Akt 6 (Drums, Ringtone, Hunting Horn): ein Punktraster im Raum – die Punkte vom Anfang, jetzt dreidimensional. Die Kamera kippt vom Blick von oben
+// (Ende des Risers) in den Raum und kreist dann ruhig. Drums: auf jedem Schlag eine Druckwelle, die die Punkte anhebt und vergrößert (lauter = höher und größer),
+// abwechselnd aus der Mitte und von einer zufälligen Stelle. Flute: das Raster pulsiert leicht auf den 16teln. Ringtone: in Schlag 1–3 schweben je zwei goldene
+// Kugeln herein, in Schlag 4 fliegen sie auf den 16teln hinaus. Hunting Horn: in der Mitte stapeln sich Kreise zu einem Turm, der von oben her verblasst.
+function pointSpace(c, s, t, T) {
+  spaceBg(c, s, '#05060a', '#0b0d14');
+  const B = s.beat, m0 = Math.min(s.w, s.h), cx = s.w / 2, cy = s.h / 2, tau = t - T.drums, TAU = Math.PI * 2;
+  const eT = eIO(cl01(tau / (1.5 * B))), phi = Math.PI / 2 + (.56 - Math.PI / 2) * eT, sP = Math.sin(phi), cP = Math.cos(phi);
+  const yaw = T.yaw + tau * (.12 + .9 * Math.exp(-tau / B)), sY = Math.sin(yaw), cY = Math.cos(yaw);   // läuft aus der schnellen Drehung des Risers ruhig aus
+  const D = m0 * 2.4, oy = m0 * .2 * eT, fin = cl01((DUR - t) / (1.5 * B));
+  const P = (x, y, z) => { const xr = x * cY - z * sY, zr = x * sY + z * cY, yc = y * cP + zr * sP, dc = zr * cP - y * sP, f = D / Math.max(D * .2, D + dc); return [cx + xr * f, cy + oy - yc * f, f]; };
+  // --- Raster + Druckwellen
+  const N = 19, g = m0 * .11, H = (N - 1) / 2 * g, maxD = H * 1.6, wW = m0 * .13;
+  const [kb, p] = loop(s.t, B), life = 1 - p / B, amp = .5 + 1 * LOUD(t - p + .05);
+  const ox = kb % 2 ? (rnd(kb, 1, 97) - .5) * H * 1.4 : 0, oz = kb % 2 ? (rnd(kb, 2, 97) - .5) * H * 1.4 : 0;
+  const front = p / (.7 * B) * maxD, born = tau / (.6 * B) * maxD;   // born: das Raster entsteht mit der ersten Welle aus dem Punkt in der Mitte
+  const p16 = s.t - Math.floor(s.t / (B / 4)) * (B / 4), fl = .25 * Math.exp(-p16 / (B * .06));
+  c.fillStyle = MF_WARM;
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const x = -H + i * g, z = -H + j * g, d0 = Math.hypot(x, z), e0 = cl01((born - d0) / (m0 * .15)); if (e0 <= 0) continue;
+    const d = Math.hypot(x - ox, z - oz), w = Math.exp(-(((d - front) / wW) ** 2)) * life * amp;
+    const [X, Y, f] = P(x, m0 * .16 * w, z);
+    c.globalAlpha = Math.min(1, .28 + .72 * w) * e0 * fin * (1 - cl01((d0 - H * .9) / (H * .3)) * .7);
+    c.beginPath(); c.arc(X, Y, Math.max(.4, m0 * .0072 * f * (1 + 2.2 * w + fl)), 0, TAU); c.fill();
+  }
+  // Punkt in der Mitte, in dem der Riser alles gesammelt hat: zerplatzt mit dem ersten Schlag
+  if (tau < 2 * B) { const [X, Y] = P(0, 0, 0), k = cl01(tau / (2 * B)), R = m0 * (.035 + .08 * eOut(k));
+    const gr = c.createRadialGradient(X, Y, 0, X, Y, R); gr.addColorStop(0, `rgba(255,246,228,${1 - k})`); gr.addColorStop(1, 'rgba(255,220,170,0)');
+    c.globalAlpha = 1; c.fillStyle = gr; c.beginPath(); c.arc(X, Y, R, 0, TAU); c.fill(); }
+  // --- Hunting Horn: Kreise stapeln sich in der Mitte zu einem Turm (unten groß, oben klein), verblassen von oben nach unten
+  const [kh, ph] = loop(s.t, s.bar, s.bar * 24), hb = ph / B;
+  if (kh >= 0 && hb < 3.05) {
+    const NH = 12, q = .86, Ht = m0 * .5, g0 = Ht * (1 - q) / (1 - q ** (NH - 1)), L = .8 + .4 * LOUD(t);
+    c.strokeStyle = '#fff1d6'; c.shadowColor = MF_GLOW; c.shadowBlur = m0 * .015; c.lineJoin = 'round';
+    let y = 0;
+    for (let i = 0; i < NH; i++) {
+      const f = i / (NH - 1), t0 = i * 1.1 / NH, e = eOut(seg(hb, t0, t0 + .2)), fs = 1.5 + (1 - f) * 1.05, fade = 1 - seg(hb, fs, fs + .45);
+      if (e > 0 && fade > 0) {
+        const R = m0 * .26 * (1 - .82 * f) * e * L, [, , fc] = P(0, y, 0);
+        c.globalAlpha = fade * fin; c.lineWidth = Math.max(1, m0 * (.016 - .01 * f) * fc);
+        c.beginPath(); for (let a = 0; a <= 64; a++) { const an = a / 64 * TAU, [X, Y] = P(Math.cos(an) * R, y, Math.sin(an) * R); a ? c.lineTo(X, Y) : c.moveTo(X, Y); } c.stroke();
+      }
+      y += g0 * q ** i;
+    }
+    c.shadowBlur = 0;
+  }
+  // --- Ringtone: goldene Kugeln schweben herein (Schlag 1–3, je zwei), fliegen in Schlag 4 auf den 16teln hinaus
+  const balls = [], [kr, pr] = loop(s.t, s.bar);
+  for (const kk of [kr - 1, kr]) {
+    const bb = (pr + (kk < kr ? s.bar : 0)) / B;
+    const out = [0, 1, 2, 3, 4, 5]; for (let i = 5; i > 0; i--) { const j = Math.floor(rnd(kk, i + 20, 81) * (i + 1)); [out[i], out[j]] = [out[j], out[i]]; }
+    for (let j = 0; j < 6; j++) {
+      const tAn = Math.floor(j / 2) + .5 + (j % 2) * .25, tIn = tAn - .45;
+      if (kk * s.bar + tIn * B + OFFSET < T.ring - .05 || bb < tIn) continue;
+      const tOut = 3 + [0, 0, 1, 2, 2, 3][out.indexOf(j)] / 4, fo = eIn(seg(bb, tOut, tOut + .35)); if (fo >= 1) continue;
+      const e = eOut(seg(bb, tIn, tAn)), an = j * TAU / 6 + kk * .7, Rs = m0 * .55, Hs = m0 * (.26 + .06 * Math.sin(j * 2.3 + kk));
+      const k = 1 + 3 * (1 - e) + 3 * fo, x = Math.cos(an) * Rs * k, z = Math.sin(an) * Rs * k, y = Hs + m0 * .6 * (1 - e) + m0 * .8 * fo;
+      const hit = Math.exp(-Math.max(0, bb - tAn) * 3) * (bb >= tAn ? 1 : 0);
+      balls.push([x, y, z, m0 * .038 * (.7 + .6 * LOUD(kk * s.bar + tAn * B + OFFSET)) * (1 + .25 * hit)]);
+    }
+  }
+  balls.map(b => [b, P(b[0], b[1], b[2])]).sort((a, z) => a[1][2] - z[1][2]).forEach(([b, [X, Y, f]]) => {
+    const r = b[3] * f; if (r < .3) return;
+    const gr = c.createRadialGradient(X - r * .35, Y - r * .4, r * .05, X, Y, r);
+    gr.addColorStop(0, '#fffaf0'); gr.addColorStop(.4, '#ffe2ae'); gr.addColorStop(.85, '#f0b56c'); gr.addColorStop(1, '#c98a4a');
+    c.globalAlpha = fin; c.fillStyle = gr; c.shadowColor = '#ffd59a'; c.shadowBlur = m0 * .03 * f;
+    c.beginPath(); c.arc(X, Y, r, 0, TAU); c.fill();
+  });
+  c.shadowBlur = 0; c.globalAlpha = 1;
+}
+const VIDEO_IDEA_6 = (() => {
+  const mf = barAt(9), b5 = barAt(5), CAM_AT = barAt(13), CAM_DUR = 2 * BAR;
+  const build = barAt(19) + BEAT, riser = entry('riser'), drums = entry('drums'), ring = entry('ring');
+  const ACC = .14, yawB = t => .5 * ACC * (t - build) ** 2, wR = ACC * (riser - build);   // Building: Drehung wird immer schneller
+  const yawR = t => yawB(riser) + wR * (t - riser) + 1.2 * (t - riser) ** 2;               // Riser: dreht sich noch schneller, wie ein Strudel zur Mitte
+  const gaps = (s, t) => { const p = Math.max(0, t - build), n = Math.min(5, Math.floor(p / (4 * s.beat))); return ringGaps(s, n, p / s.beat - 4 * n); };
+  const echo = (c, s, t) => zoomOut(c, s, t - mf, ss => echoCam(c, ss, (t - CAM_AT) / CAM_DUR), false);
+  return {
+    title: 'Vom Punkt zum Raum',
+    text: 'Eine Bildsprache für alle Spuren: Lautstärke = Größe (lauter = größer), Rhythmus = Erscheinen (jeder Ton ein neues Element, genau auf seiner 16tel oder seinem Schlag), Tonlänge = Ausbreitung (je länger, desto weiter nach außen), stechende Töne = Verformung, kurze Töne = Punkte, gehaltene Töne = Konturen. Die Spannung erzählt sich über die Dimension: 1D → 2D → 3D. '
+      + '① Flute, 1D: Auf jeder 16tel entsteht in der Mitte ein Punktpaar, das wie ein Echo nach links und rechts wandert – je lauter, desto größer. ② Ab Takt 5 faltet sich die Linie auf: 2 → 4 → 8 → 16 Punkte pro Echo, die Echos drehen sich zu Spiralarmen – 2D. Im letzten halben Takt zieht sich alles in die Mitte zu einem kleinen Kreis. '
+      + '③ Dieser Kreis ist der erste Kreis des Frog-Echos: Frog breitet sich aus, je länger er klingt, Mosquito sticht Dellen hinein – noch flach. ④ Ab Takt 13 kippt die Kamera in den Raum zum leuchtenden Vulkan mit Dellen – 3D, die Spannung steigt. '
+      + '⑤ Building: Im Rhythmus brechen Lücken in die Kreise, und der Vulkan beginnt sich zu drehen – immer schneller, progressiv. ⑥ Riser: Wie ein Einatmen – die Kamera steigt nach oben, der Vulkan wird flach und dreht sich als Strudel in einen leuchtenden Punkt. '
+      + '⑦ Drums: Der Punkt zerplatzt mit dem ersten Schlag zu einem Punktraster im Raum – die Punkte vom Anfang, jetzt dreidimensional. Jeder Schlag schickt eine Druckwelle durch das Raster (lauter = höher, größer), die Flute pulsiert leise auf den 16teln, Ringtone lässt goldene Kugeln herein- und hinausfliegen, Hunting Horn stapelt Kreise zu einem Turm. Die Kamera kreist ruhig – souverän bis zum Ende.',
+    parts: [
+      { anim: 'flute:22', from: 0, to: b5, note: '1D · Punktpaare wandern als Echo nach außen · Größe = Lautstärke', draw: (c, s, t) => dimDots(c, s, t, mf) },
+      { anim: 'flute:22', from: b5, to: mf, note: '2D · 2 → 4 → 8 → 16 Punkte, Spiralarme · am Ende in die Mitte zu einem Kreis', draw: (c, s, t) => dimDots(c, s, t, mf) },
+      { anim: 'mosqfrog:0', from: mf, to: CAM_AT, note: 'flach · der Kreis aus der Mitte wird zum ersten Echo-Kreis, Mosquito sticht Dellen', draw: (c, s, t) => echo(c, s, t) },
+      { anim: 'mosqfrog:0', from: CAM_AT, to: build, note: '3D · Kamera kippt in den Raum → Vulkan mit Dellen', draw: (c, s, t) => echo(c, s, t) },
+      { anim: 'building:' + (IDEAS.building.length - 1), from: build, to: riser, note: 'Lücken im Building-Rhythmus · der Vulkan dreht sich immer schneller',
+        draw: (c, s, t) => echoCam(camWrap(c, s, yawB(t)), { ...s, cut: gaps(s, t) }, 1) },
+      { anim: 'riser:0', from: riser, to: drums, note: 'Einatmen: Kamera nach oben, Vulkan wird flach und dreht sich als Strudel in einen Punkt',
+        draw: (c, s, t) => { const v = seg(t, riser, drums), m0 = Math.min(s.w, s.h);
+          spaceBg(c, s, '#05060a', '#0b0d14');
+          echoCam(camWrap(c, s, yawR(t), 1 - eIn(v)), { ...s, fg: MF_WARM, cut: gaps(s, t) }, 1 - eIO(v), eIO(v));
+          const R = m0 * (.008 + .03 * eIn(v)), g = c.createRadialGradient(s.w / 2, s.h / 2, 0, s.w / 2, s.h / 2, R * 2);
+          g.addColorStop(0, '#fff6e4'); g.addColorStop(.5, 'rgba(255,230,190,.8)'); g.addColorStop(1, 'rgba(255,220,170,0)');
+          c.globalAlpha = eIn(v); c.fillStyle = g; c.beginPath(); c.arc(s.w / 2, s.h / 2, R * 2, 0, Math.PI * 2); c.fill(); c.globalAlpha = 1; } },
+      { anim: 'drums:2', from: drums, to: DUR, note: '3D-Punktraster · Druckwelle je Schlag · Ringtone-Kugeln · Hunting-Horn-Turm · Kamera kreist ruhig',
+        draw: (c, s, t) => pointSpace(c, s, t, { drums, ring, yaw: yawR(drums) }) },
+    ],
+  };
+})();
 const VIDEO_IDEAS = [
   (() => {
     const mf = barAt(9);                                             // nach 16 halben Takten sind die Flute-Striche in der Mitte verschwunden – hier setzen Mosquito und Frog ein
@@ -631,6 +795,7 @@ const VIDEO_IDEAS = [
       ],
     };
   })(),
+  VIDEO_IDEA_6,
 ];
 
 /* ---------- Kästen ---------- */
